@@ -30,11 +30,11 @@
       <button class="mode-card shuffle" data-action="shuffle">
         <span class="mode-icon">🔀</span><b>Theme Shuffle</b><small>Clear the board</small>
       </button>
-      <button class="mode-card falling" data-action="soon">
-        <span class="mode-icon">⬇️</span><b>Falling Blocks</b><small>Coming soon</small>
+      <button class="mode-card falling" data-action="drop">
+        <span class="mode-icon">⬇️</span><b>Tumble Drop</b><small>Stack and clear</small>
       </button>
-      <button class="mode-card bubble" data-action="soon">
-        <span class="mode-icon">🫧</span><b>Bubble Pop</b><small>Coming soon</small>
+      <button class="mode-card bubble" data-action="bubble">
+        <span class="mode-icon">🫧</span><b>Bubble Blaster</b><small>Aim and pop</small>
       </button>
     </div>
 
@@ -42,11 +42,7 @@
       <button class="square-btn" data-action="settings"><span>⚙️</span><small>Settings</small></button>
       <button class="square-btn" data-action="vault"><span>🎨</span><small>Theme Vault</small></button>
       <button class="square-btn" data-action="trophies"><span>🏆</span><small>Trophies</small></button>
-      <label class="kid-toggle">
-        <small>Kid-Friendly</small>
-        <input type="checkbox" id="kid-toggle">
-        <span class="switch"><span class="knob"></span></span>
-      </label>
+      <button class="diff-btn" data-action="difficulty"><small>Difficulty</small><b id="diff-label">⭐ Normal</b></button>
     </footer>
     <button class="btn blue small hidden" id="install-btn" data-action="install">📲 Install App</button>
   </section>
@@ -93,5 +89,6 @@
   <div id="toast" class="toast hidden"></div>
 </div>
 <script src="app.js"></script>
+<script src="modes.js"></script>
 </body>
 </html>

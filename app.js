@@ -25,8 +25,6 @@ const CONFIG = {
   title: ['Grid', 'Quest'],        // the game's name, set in one place (voted by the boys)
   subtitle: 'Seven Worlds',
   boardSize: 8,
-  undoLimit: 3,                     // undos per level (normal)
-  undoLimitKid: 5,                  // undos per level (Kid-Friendly)
   levelsPerZone: 6,
   scoreGoal: { base: 250, perLevel: 70 }, // Adventure score target = base + perLevel x (level - 1). Tune here.
   fingerLiftCells: 1.3,             // gap between fingertip and the dragged piece, in cells
@@ -37,6 +35,21 @@ const CONFIG = {
   saveVersion: 1,
 };
 const N = CONFIG.boardSize;
+
+/* Difficulty: one table, used by every mode. score/goals multiply Adventure targets;
+   bigPieces multiplies how often 5+ cell pieces are dealt; fair = every tray is guaranteed to fit. */
+const DIFFICULTY = {
+  relaxed: { label: 'Relaxed', icon: '🌱', note: 'Easier pieces, 5 undos, no game over (a Helper Blast clears room), always 3 stars.',
+             score: 0.6, goals: 0.8, combo: 0, undos: 5, prefill: 0, bigPieces: 0.6, fair: true, helper: true, speed: 0.65 },
+  normal:  { label: 'Normal', icon: '⭐', note: 'The standard game. 3 undos.',
+             score: 1, goals: 1, combo: 0, undos: 3, prefill: 0, bigPieces: 1, fair: true, speed: 1 },
+  hard:    { label: 'Hard', icon: '🔥', note: 'Double score goals, bigger goals, more big pieces, busier boards, 2 undos.',
+             score: 2, goals: 1.5, combo: 1, undos: 2, prefill: 0.05, bigPieces: 1.6, fair: true, speed: 1.3 },
+  expert:  { label: 'Expert', icon: '👑', note: 'Huge score goals, crowded boards, lots of big pieces, trays are not guaranteed to fit, 1 undo.',
+             score: 3.5, goals: 2, combo: 1, undos: 1, prefill: 0.1, bigPieces: 2.2, fair: false, speed: 1.6 },
+};
+const DIFF_ORDER = ['relaxed', 'normal', 'hard', 'expert'];
+const diff = () => DIFFICULTY[save.settings.difficulty] || DIFFICULTY.normal;
 
 // ---------------------------------------------------------------------
 // 2. THEMES  (order = Adventure zone order)
@@ -108,10 +121,11 @@ const THEMES = [
 // ---------------------------------------------------------------------
 const defaultSave = () => ({
   v: CONFIG.saveVersion,
-  settings: { sound: true, haptics: true, kidMode: false, menuTheme: 0, shuffleOrder: 'shuffled' },
+  settings: { sound: true, haptics: true, difficulty: 'normal', menuTheme: 0, shuffleOrder: 'shuffled' },
   stars: {},          // { levelIndex: 1..3 }
   levelBest: {},      // { levelIndex: score }
-  best: { shuffle: 0 },
+  best: { shuffle: 0, drop: 0, bubble: 0 },
+  bubble: { stage: 0 },
   shuffle: { cleared: 0 },
   trophies: {},       // { trophyId: timestamp }
   stats: { lines: 0 },
@@ -127,7 +141,11 @@ function loadSave() {
   try {
     let raw = localStorage.getItem(CONFIG.saveKey);
     for (const k of CONFIG.oldSaveKeys) if (!raw && localStorage.getItem(k)) { raw = localStorage.getItem(k); localStorage.setItem(CONFIG.saveKey, raw); }
-    return raw ? deepMerge(defaultSave(), JSON.parse(raw)) : defaultSave();
+    if (!raw) return defaultSave();
+    const old = JSON.parse(raw), merged = deepMerge(defaultSave(), old);
+    if (old.settings && old.settings.kidMode && !old.settings.difficulty) merged.settings.difficulty = 'relaxed';   // old Kid-Friendly switch
+    delete merged.settings.kidMode;
+    return merged;
   } catch (e) { return defaultSave(); }
 }
 function persist() { try { localStorage.setItem(CONFIG.saveKey, JSON.stringify(save)); } catch (e) { /* storage full or blocked */ } }
@@ -255,8 +273,14 @@ function bestClearingShape(board, pool) {
 }
 /** Deals 3 pieces that can all be placed (the "fair tray"). */
 function makeTray(game) {
-  const pool = game.kid ? EASY_SHAPES : SHAPES;
+  const pool = game.pool || (game.kid ? EASY_SHAPES : SHAPES);
   const rng = game.rng;
+  if (game.diff && !game.diff.fair) {           // Expert: random trays; only promise that one piece fits
+    for (let a = 0; a < 30; a++) {
+      const cand = [0, 1, 2].map(() => weightedPick(rng, pool));
+      if (a === 29 || cand.some(s => fitsAnywhere(game.board, s))) return cand.map(shape => ({ shape, color: rng.int(6) }));
+    }
+  }
   const finishLine = game.mode === 'shuffle' && countFilled(game.board) <= CONFIG.shuffleFinishLine;
   const helper = finishLine ? bestClearingShape(game.board, SHAPES) : null;
   let shapes = null;
@@ -299,13 +323,14 @@ function makePrefill(rng, density) {
   return b;
 }
 /** Adventure level n (0-based). Data, not code, so it is easy to hand-tune later. */
-function adventureLevel(n) {
+function adventureLevel(n, D = diff()) {
   const zone = Math.floor(n / CONFIG.levelsPerZone), i = n % CONFIG.levelsPerZone;
-  const goals = [{ type: 'score', target: CONFIG.scoreGoal.base + n * CONFIG.scoreGoal.perLevel }];
-  if (i === 1 || i === 4) goals.push({ type: 'color', color: (n * 2) % 6, target: 8 + Math.floor(n / 2) * 2 });
-  if (i >= 2) goals.push({ type: 'lines', target: 2 + Math.floor(n / 3) });
-  if (i === 5) goals.push({ type: 'combo', target: 2 + Math.floor(zone / 2) });
-  return { n, zone, seed: 1000 + n * 7919, goals, prefill: i >= 3 ? 0.08 + i * 0.02 + zone * 0.01 : 0 };
+  const goals = [{ type: 'score', target: Math.round((CONFIG.scoreGoal.base + n * CONFIG.scoreGoal.perLevel) * D.score / 10) * 10 }];
+  if (i === 1 || i === 4) goals.push({ type: 'color', color: (n * 2) % 6, target: Math.round((8 + Math.floor(n / 2) * 2) * D.goals) });
+  if (i >= 2) goals.push({ type: 'lines', target: Math.max(1, Math.round((2 + Math.floor(n / 3)) * D.goals)) });
+  if (i === 5) goals.push({ type: 'combo', target: 2 + Math.floor(zone / 2) + D.combo });
+  const prefill = (i >= 3 ? 0.08 + i * 0.02 + zone * 0.01 : 0) + D.prefill;
+  return { n, zone, seed: 1000 + n * 7919, goals, prefill: Math.min(0.4, prefill) };
 }
 const TOTAL_LEVELS = THEMES.length * CONFIG.levelsPerZone;
 
@@ -398,23 +423,25 @@ function buzz(pattern) {
 // 9. GAME STATE  - `g` is the whole running game; null on menus.
 // ---------------------------------------------------------------------
 let g = null;
+const MODES = {};   // extra modes (Tumble Drop, Bubble Blaster) register here from modes.js
 let screen = 'menu';
 const currentTheme = () => THEMES[g ? g.themeIndex : save.settings.menuTheme];
 
 function newGame(mode, opts) {
-  const kid = save.settings.kidMode;
+  const D = diff(), kid = !!D.helper;
   g = {
-    mode, kid, level: opts.level || null, levelIndex: opts.levelIndex ?? null, shuffleIndex: opts.shuffleIndex ?? null,
+    mode, kid, diff: D,
+    pool: (kid ? EASY_SHAPES : SHAPES).map(s => (s.cells.length >= 5 ? { ...s, weight: s.weight * D.bigPieces } : s)), level: opts.level || null, levelIndex: opts.levelIndex ?? null, shuffleIndex: opts.shuffleIndex ?? null,
     themeIndex: opts.themeIndex, rng: new Rng(opts.seed),
     board: opts.prefill || emptyBoard(), tray: [],
     score: 0, lines: 0, combo: 0, maxCombo: 0, sinceClear: 0, moves: 0, colorCleared: [0, 0, 0, 0, 0, 0],
-    undoStack: [], undosLeft: kid ? CONFIG.undoLimitKid : CONFIG.undoLimit, undosUsed: 0,
+    undoStack: [], undosLeft: D.undos, undosUsed: 0,
     over: false, lost: false, paused: false, drag: null,
     particles: [], fx: [], floaters: [], shake: 0, time: 0, selected: null,
     ambient: makeAmbient(THEMES[opts.themeIndex]),
   };
   loadArt(THEMES[opts.themeIndex]);
-  g.tray = makeTray(g);
+  if (MODES[mode]) MODES[mode].init(opts); else g.tray = makeTray(g);
   hideModal();
   showScreen('game');
   applyTheme(THEMES[g.themeIndex]);
@@ -428,7 +455,7 @@ function startAdventure(n) {
 }
 function startShuffle() {
   const k = save.shuffle.cleared, seed = 5000 + k * 104729;
-  const density = Math.min(0.34, 0.12 + k * 0.015);
+  const density = Math.min(0.4, 0.12 + k * 0.015 + diff().prefill);
   newGame('shuffle', { shuffleIndex: k, themeIndex: shuffleThemeFor(k), seed, prefill: makePrefill(new Rng(seed ^ 0xabcdef), density) });
 }
 
@@ -457,7 +484,7 @@ function pushUndo() {
     score: g.score, lines: g.lines, combo: g.combo, maxCombo: g.maxCombo, sinceClear: g.sinceClear,
     moves: g.moves, colorCleared: g.colorCleared.slice(), goalsDone: g.goalsDone ? g.goalsDone.slice() : null,
   });
-  if (g.undoStack.length > (g.kid ? CONFIG.undoLimitKid : CONFIG.undoLimit)) g.undoStack.shift();
+  if (g.undoStack.length > g.diff.undos) g.undoStack.shift();
 }
 function undo() {
   if (!g || (g.over && !g.lost) || g.undosLeft <= 0 || !g.undoStack.length) { Sfx.play('invalid'); return; }
@@ -536,6 +563,10 @@ function win() {
     if (stars === 3 && g.undosUsed === 0) award('no_undo');
     if ((n + 1) % CONFIG.levelsPerZone === 0) award('zone_' + Math.floor(n / CONFIG.levelsPerZone));
     if (totalStars() >= 50) award('stars50');
+  } else if (MODES[g.mode]) {
+    newBest = g.score > (save.best[g.mode] || 0);
+    if (newBest) save.best[g.mode] = g.score;
+    if (MODES[g.mode].onWin) MODES[g.mode].onWin();
   } else {
     save.shuffle.cleared++;
     newBest = g.score > save.best.shuffle;
@@ -548,9 +579,11 @@ function win() {
 }
 function lose() {
   g.over = true; g.lost = true;
+  let newBest = false;
+  if (MODES[g.mode]) { newBest = g.score > (save.best[g.mode] || 0); if (newBest) save.best[g.mode] = g.score; }
   Sfx.play('lose'); buzz([60, 40, 60]);
   persist();
-  setTimeout(() => { if (g && g.lost) showResult(false, 0, false); }, 600);
+  setTimeout(() => { if (g && g.lost) showResult(false, 0, newBest); }, 600);
 }
 
 // ---------------------------------------------------------------------
@@ -583,6 +616,7 @@ function updateDrag(p) {
   }
 }
 canvas.addEventListener('pointerdown', e => {
+  if (g && MODES[g.mode]) return MODES[g.mode].pointer('down', e);
   if (!g || g.over || g.paused || g.drag) return;
   Sfx.unlock();
   const p = localPoint(e), slot = hitTray(p);
@@ -601,9 +635,11 @@ canvas.addEventListener('pointerdown', e => {
   Sfx.play('pick'); buzz(8);
 });
 canvas.addEventListener('pointermove', e => {
+  if (g && MODES[g.mode]) return MODES[g.mode].pointer('move', e);
   if (g && g.drag && g.drag.id === e.pointerId) updateDrag(localPoint(e));
 });
 canvas.addEventListener('pointerup', e => {
+  if (g && MODES[g.mode]) return MODES[g.mode].pointer('up', e);
   if (!g || !g.drag || g.drag.id !== e.pointerId) return;
   const d = g.drag; g.drag = null;
   const p = localPoint(e);
@@ -615,7 +651,7 @@ canvas.addEventListener('pointerup', e => {
   if (d.valid) tryPlace(d.slot, d.gx, d.gy);
   else if (d.py < L.by + L.bs) { Sfx.play('invalid'); buzz(30); }   // dropped on the board but blocked
 });
-canvas.addEventListener('pointercancel', () => { if (g) g.drag = null; });
+canvas.addEventListener('pointercancel', e => { if (g && MODES[g.mode]) return MODES[g.mode].pointer('cancel', e); if (g) g.drag = null; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 function resize() {
@@ -636,6 +672,7 @@ function resize() {
   const trayRects = [0, 1, 2].map(i => ({ x: startX + i * (slotW + gap), y: trayTop, w: slotW, h: trayH }));
   L = { dpr, framePad, W, H, cell, bs, bx, by, trayRects, mini: Math.min(cell * 0.62, (slotW - 10) / 4.3, (trayH - 10) / 4.3) };   // 5-long pieces may overhang the box edge a little
   if (g) g.drag = null;
+  if (g && MODES[g.mode]) MODES[g.mode].layout(W, H, dpr);
 }
 window.addEventListener('resize', resize);
 
@@ -888,6 +925,7 @@ function update(dt) {
   for (const f of g.floaters) { f.life -= dt; f.y -= 45 * dt; }
   g.floaters = g.floaters.filter(f => f.life > 0);
   g.shake = Math.max(0, g.shake - 40 * dt);
+  if (MODES[g.mode]) MODES[g.mode].update(dt);
 }
 
 function drawParticle(p) {
@@ -1114,6 +1152,7 @@ function drawTrayHolders(t) {
 }
 
 function render() {
+  if (MODES[g.mode]) return MODES[g.mode].render();
   const t = THEMES[g.themeIndex], cs = L.cell;
   ctx.clearRect(0, 0, L.W, L.H);
   ctx.save();
@@ -1235,13 +1274,18 @@ function updateHud() {
   if (!g) return;
   const theme = THEMES[g.themeIndex];
   $('#hud-score').textContent = g.score.toLocaleString();
-  const best = g.mode === 'adventure' ? (save.levelBest[g.levelIndex] || 0) : save.best.shuffle;
+  const best = g.mode === 'adventure' ? (save.levelBest[g.levelIndex] || 0) : (save.best[g.mode] || 0);
   $('#hud-best').textContent = Math.max(best, g.score).toLocaleString();
-  const limit = g.kid ? CONFIG.undoLimitKid : CONFIG.undoLimit;
+  const limit = g.diff.undos;
   $('#undo-count').textContent = `${g.undosLeft}/${limit} left`;
   $('#undo-btn').classList.toggle('disabled', g.undosLeft <= 0 || !g.undoStack.length);
+  $('.undo-row').style.visibility = g.mode === 'drop' ? 'hidden' : '';
   let pct, chips;
-  if (g.mode === 'adventure') {
+  if (MODES[g.mode]) {
+    const h = MODES[g.mode].hud();
+    $('#hud-level').textContent = h.label; chips = h.chips; pct = h.pct;
+    $('#hud-stars').innerHTML = '';
+  } else if (g.mode === 'adventure') {
     const goals = g.level.goals;
     $('#hud-level').textContent = `Level ${g.levelIndex + 1} · ${theme.sub}`;
     chips = goals.map(goal => { const v = Math.min(goalProgress(goal), goal.target);
@@ -1311,25 +1355,27 @@ function showResult(won, stars, newBest) {
   const theme = THEMES[g.themeIndex];
   const goals = g.mode === 'adventure'
     ? g.level.goals.map(goal => `<li class="${goalProgress(goal) >= goal.target ? 'done' : 'miss'}">${goalLabel(goal, theme)}</li>`).join('')
+    : MODES[g.mode] ? MODES[g.mode].resultGoals(won)
     : `<li class="${won ? 'done' : 'miss'}">Clear every tile</li>`;
-  const best = g.mode === 'adventure' ? (save.levelBest[g.levelIndex] || 0) : save.best.shuffle;
+  const best = g.mode === 'adventure' ? (save.levelBest[g.levelIndex] || 0) : (save.best[g.mode] || 0);
   const canUndo = !won && g.undosLeft > 0 && g.undoStack.length > 0;
-  const hasNext = g.mode === 'shuffle' || g.levelIndex + 1 < TOTAL_LEVELS;
+  const M = MODES[g.mode];
+  const hasNext = M ? M.hasNext(won) : g.mode === 'shuffle' || g.levelIndex + 1 < TOTAL_LEVELS;
   $('#modal-card').classList.toggle('victory', won);
   showModal(`
     ${won ? `<div class="rays"></div><div class="mascot">${theme.icon}<span>🎉</span></div>` : ''}
-    <div class="banner"><span>${won ? (g.mode === 'shuffle' ? 'Board Clear!' : 'Level Clear!') : 'Out of Moves'}</span></div>
+    <div class="banner"><span>${M ? M.banner(won) : won ? (g.mode === 'shuffle' ? 'Board Clear!' : 'Level Clear!') : 'Out of Moves'}</span></div>
     ${g.mode === 'adventure' ? `<div class="stars" aria-label="${stars} of 3 stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>` : ''}
     <div class="result-score">Score<b>${g.score.toLocaleString()}</b>
       ${newBest ? '<span class="new-best">New Best!</span>' : `<small>Best ${best.toLocaleString()}</small>`}</div>
-    <ul class="goals"><h4>${won ? 'Goals Met' : 'Goals'}</h4>${goals}</ul>
+    <ul class="goals"><h4>${M && g.mode === 'drop' ? 'Your Run' : won ? 'Goals Met' : 'Goals'}</h4>${goals}</ul>
     ${won && g.mode === 'adventure' && !g.kid && stars < 3 ? `<p><small>Tip: finish without Undo for 3 stars.</small></p>` : ''}
     ${won && g.mode === 'shuffle' ? `<p><small>Next theme: ${THEMES[shuffleThemeFor(save.shuffle.cleared)].name}</small></p>` : ''}
     <div class="modal-actions">
-      ${won && hasNext ? `<button class="btn green" data-action="next">${g.mode === 'shuffle' ? 'Next Board' : 'Next Level'}</button>` : ''}
+      ${(won || M) && hasNext ? `<button class="btn green" data-action="next">${M ? 'Next Stage' : g.mode === 'shuffle' ? 'Next Board' : 'Next Level'}</button>` : ''}
       ${canUndo ? `<button class="btn gold" data-action="undo">↶ Undo (${g.undosLeft} left)</button>` : ''}
       <div class="row">
-        <button class="btn blue small" data-action="replay">↻ ${won ? 'Replay' : 'Try Again'}</button>
+        <button class="btn ${M && !won ? 'green' : 'blue small'}" data-action="replay">↻ ${won ? 'Replay' : M && g.mode === 'drop' ? 'Play Again' : 'Try Again'}</button>
         <button class="btn blue small" data-action="${g.mode === 'adventure' ? 'map' : 'menu'}">${g.mode === 'adventure' ? 'Map' : 'Menu'}</button>
       </div>
     </div>`, true);
@@ -1359,8 +1405,9 @@ function showSettings(confirmReset = false) {
   showModal(`<h2>Settings</h2>
     ${toggleRow('sound', 'Sound')}
     ${toggleRow('haptics', 'Vibration')}
-    ${toggleRow('kidMode', 'Kid-Friendly Mode')}
-    <p style="text-align:left;margin:4px 4px 8px"><small>Kid-Friendly: easier pieces, ${CONFIG.undoLimitKid} undos, no game over (a Helper Blast clears room), Undo never costs stars.</small></p>
+    <div class="setting-row"><span>Difficulty</span>
+      <select data-setting="difficulty">${DIFF_ORDER.map(k => `<option value="${k}" ${save.settings.difficulty === k ? 'selected' : ''}>${DIFFICULTY[k].icon} ${DIFFICULTY[k].label}</option>`).join('')}</select></div>
+    <p style="text-align:left;margin:4px 4px 8px"><small>${diff().note}${g ? ' Takes effect from the next game.' : ''}</small></p>
     <div class="setting-row"><span>Theme Shuffle Order</span>
       <select data-setting="shuffleOrder">
         <option value="shuffled" ${save.settings.shuffleOrder === 'shuffled' ? 'selected' : ''}>Shuffled</option>
@@ -1419,6 +1466,8 @@ function toast(msg) {
 const actions = {
   adventure: () => showScreen('map'),
   shuffle: startShuffle,
+  drop: () => MODES.drop.start(),
+  bubble: () => MODES.bubble.start(),
   soon: () => toast('Coming soon! 🚧'),
   level: b => startAdventure(+b.dataset.level),
   menu: () => { hideModal(); showScreen('menu'); },
@@ -1426,13 +1475,15 @@ const actions = {
   pause: pauseGame,
   resume: () => { if (g) g.paused = false; hideModal(); },
   undo: undo,
-  replay: () => { if (!g) return; g.mode === 'adventure' ? startAdventure(g.levelIndex) : startShuffle(); },
-  next: () => { if (!g) return; g.mode === 'adventure' ? startAdventure(g.levelIndex + 1) : startShuffle(); },
+  replay: () => { if (!g) return; MODES[g.mode] ? MODES[g.mode].replay() : g.mode === 'adventure' ? startAdventure(g.levelIndex) : startShuffle(); },
+  next: () => { if (!g) return; MODES[g.mode] ? MODES[g.mode].next() : g.mode === 'adventure' ? startAdventure(g.levelIndex + 1) : startShuffle(); },
   settings: () => { if (g && !g.over) { g.paused = true; g.drag = null; } showSettings(); },
   vault: showVault,
   trophies: showTrophies,
   close: () => { hideModal(); if (g && !g.over) g.paused = false; },
   'toggle-sound': () => { save.settings.sound = !save.settings.sound; persist(); g && (g.paused = false); pauseGame(); },
+  difficulty: showDifficulty,
+  'pick-diff': b => { save.settings.difficulty = b.dataset.diff; persist(); syncMenu(); showDifficulty(); toast(`${diff().icon} ${diff().label}: ${diff().note}`); },
   'pick-theme': b => { save.settings.menuTheme = +b.dataset.theme; persist(); applyTheme(THEMES[save.settings.menuTheme]); showVault(); },
   reset: () => showSettings(true),
   'reset-yes': () => { localStorage.removeItem(CONFIG.saveKey); save = defaultSave(); persist(); syncMenu(); hideModal(); showScreen('menu'); toast('Progress erased'); },
@@ -1450,12 +1501,16 @@ document.addEventListener('change', e => {
   if (!key) return;
   save.settings[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   persist(); syncMenu();
+  if (key === 'difficulty') showSettings();
 });
-$('#kid-toggle').addEventListener('change', e => {
-  save.settings.kidMode = e.target.checked; persist();
-  toast(e.target.checked ? 'Kid-Friendly on: easier pieces, extra undos' : 'Kid-Friendly off');
-});
-function syncMenu() { $('#kid-toggle').checked = !!save.settings.kidMode; }
+function showDifficulty() {
+  showModal(`<h2>Difficulty</h2>
+    <div class="diff-list">${DIFF_ORDER.map(k => { const D = DIFFICULTY[k];
+      return `<button class="diff-opt ${save.settings.difficulty === k ? 'on' : ''}" data-action="pick-diff" data-diff="${k}">
+        <span class="di">${D.icon}</span><span><b>${D.label}</b><small>${D.note}</small></span></button>`; }).join('')}</div>
+    <div class="modal-actions"><button class="btn green" data-action="close">Done</button></div>`);
+}
+function syncMenu() { const D = diff(); $('#diff-label').textContent = `${D.icon} ${D.label}`; }
 
 // Auto-pause when the app is hidden (phone call, home button, tab switch).
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseGame(); persist(); } });

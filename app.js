@@ -28,6 +28,7 @@ const CONFIG = {
   undoLimit: 3,                     // undos per level (normal)
   undoLimitKid: 5,                  // undos per level (Kid-Friendly)
   levelsPerZone: 6,
+  scoreGoal: { base: 250, perLevel: 70 }, // Adventure score target = base + perLevel x (level - 1). Tune here.
   fingerLiftCells: 1.3,             // gap between fingertip and the dragged piece, in cells
   comboWindow: 3,                   // placements without a clear before the combo resets
   shuffleFinishLine: 6,             // tiles left when Theme Shuffle starts biasing the tray
@@ -300,7 +301,7 @@ function makePrefill(rng, density) {
 /** Adventure level n (0-based). Data, not code, so it is easy to hand-tune later. */
 function adventureLevel(n) {
   const zone = Math.floor(n / CONFIG.levelsPerZone), i = n % CONFIG.levelsPerZone;
-  const goals = [{ type: 'score', target: 120 + n * 40 }];
+  const goals = [{ type: 'score', target: CONFIG.scoreGoal.base + n * CONFIG.scoreGoal.perLevel }];
   if (i === 1 || i === 4) goals.push({ type: 'color', color: (n * 2) % 6, target: 8 + Math.floor(n / 2) * 2 });
   if (i >= 2) goals.push({ type: 'lines', target: 2 + Math.floor(n / 3) });
   if (i === 5) goals.push({ type: 'combo', target: 2 + Math.floor(zone / 2) });
@@ -454,7 +455,7 @@ function pushUndo() {
   g.undoStack.push({
     board: g.board.slice(), tray: g.tray.slice(), rng: g.rng.s,
     score: g.score, lines: g.lines, combo: g.combo, maxCombo: g.maxCombo, sinceClear: g.sinceClear,
-    moves: g.moves, colorCleared: g.colorCleared.slice(),
+    moves: g.moves, colorCleared: g.colorCleared.slice(), goalsDone: g.goalsDone ? g.goalsDone.slice() : null,
   });
   if (g.undoStack.length > (g.kid ? CONFIG.undoLimitKid : CONFIG.undoLimit)) g.undoStack.shift();
 }
@@ -522,6 +523,7 @@ function helperBlast() {
 }
 function win() {
   g.over = true;
+  updateHud();          // light the stars
   Sfx.play('win'); buzz([30, 50, 30, 50, 70]);
   confetti();
   let stars = 0, newBest = false;
@@ -1243,10 +1245,21 @@ function updateHud() {
     const goals = g.level.goals;
     $('#hud-level').textContent = `Level ${g.levelIndex + 1} · ${theme.sub}`;
     chips = goals.map(goal => { const v = Math.min(goalProgress(goal), goal.target);
-      return `<div class="goal-chip ${v >= goal.target ? 'done' : ''}" title="${goalLabel(goal, theme)}">${goalIconHtml(goal, theme)}<span>${v}/${goal.target}</span></div>`; }).join('');
+      const done = v >= goal.target;
+      return `<div class="goal-chip ${done ? 'done' : ''}" title="${goalLabel(goal, theme)}">${goalIconHtml(goal, theme)}<span>${done ? '✓ Done' : `${v}/${goal.target}`}</span></div>`; }).join('');
+    // tell the player the moment one goal finishes while others are still open
+    g.goalsDone = g.goalsDone || goals.map(() => false);
+    goals.forEach((goal, k) => {
+      if (!g.goalsDone[k] && goalProgress(goal) >= goal.target) {
+        g.goalsDone[k] = true;
+        const left = goals.filter(o => goalProgress(o) < o.target);
+        if (left.length) toast(`✓ ${goalLabel(goal, theme)} done! Now: ${left.map(o => goalLabel(o, theme)).join(', ')}`);
+      }
+    });
     pct = goals.reduce((a, goal) => a + Math.min(1, goalProgress(goal) / goal.target), 0) / goals.length;
-    const stars = g.kid ? 3 : Math.max(1, 3 - g.undosUsed);           // what you'd get if you won now
-    $('#hud-stars').innerHTML = [1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('');
+    // stars light up only once the level is won; during play they stay dim, and Undo knocks one off
+    const stars = g.kid ? 3 : Math.max(1, 3 - g.undosUsed), lit = g.over && !g.lost;
+    $('#hud-stars').innerHTML = [1, 2, 3].map(k => `<span class="${lit && k <= stars ? '' : k <= stars ? 'dim' : 'off'}">⭐</span>`).join('');
   } else {
     const left = countFilled(g.board);
     g.startTiles = g.startTiles || Math.max(left, 1);

@@ -173,7 +173,8 @@ button:disabled { cursor: default; }
 .hud-goals { display: flex; flex-direction: column; gap: 3px; width: 100%; }
 .goal-chip { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 15px; }
 .goal-chip img, .goal-chip .gi { width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 16px; }
-.goal-chip.done { color: #9dff8a; }
+.goal-chip.done { color: #9dff8a; font-weight: 800; }
+.bar-stars .dim { opacity: 0.45; filter: grayscale(0.6); }
 .undo-row { width: 100%; max-width: 520px; display: flex; justify-content: flex-end; }
 .undo-chip { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 14px; font-size: 22px;
   background: linear-gradient(rgba(255,255,255,.18), rgba(0,0,0,.2)); border: 2px solid rgba(255,255,255,.25); box-shadow: 0 3px 8px rgba(0,0,0,.25); }

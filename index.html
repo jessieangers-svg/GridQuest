@@ -18,25 +18,17 @@
 
   <!-- ============ SCREEN 1: MAIN MENU ============ -->
   <section id="screen-menu" class="screen active">
-    <h1 class="logo" id="logo"></h1>
+    <div class="menu-grid" aria-hidden="true"></div>
+    <h1 class="logo-wrap"><img class="logo-img" src="assets/ui/logo.png" alt="Grid Quest"
+      onerror="this.remove(); document.getElementById('logo').classList.remove('hidden')"><span class="logo hidden" id="logo"></span></h1>
 
-    <button class="adventure-card" data-action="adventure">
-      <span class="adv-icon">🗺️</span>
-      <span class="adv-title">Adventure Mode</span>
-      <span class="btn green">Play Now</span>
-    </button>
-
-    <div class="mode-grid">
-      <button class="mode-card shuffle" data-action="shuffle">
-        <span class="mode-icon">🔀</span><b>Theme Shuffle</b><small>Clear the board</small>
-      </button>
-      <button class="mode-card falling" data-action="drop">
-        <span class="mode-icon">⬇️</span><b>Tumble Drop</b><small>Stack and clear</small>
-      </button>
-      <button class="mode-card bubble" data-action="bubble">
-        <span class="mode-icon">🫧</span><b>Bubble Blaster</b><small>Aim and pop</small>
-      </button>
+    <div class="mode-tiles">
+      <button class="mode-tile" data-action="adventure" style="--glow:#ffc94a"><img src="assets/ui/btn-adventure.jpg" alt="Adventure Mode"></button>
+      <button class="mode-tile" data-action="classic" style="--glow:#46e6ff"><img src="assets/ui/btn-highscore.jpg" alt="High Score Mode"></button>
+      <button class="mode-tile" data-action="drop" style="--glow:#b479ff"><img src="assets/ui/btn-tumble.jpg" alt="Tumble Mode"></button>
+      <button class="mode-tile" data-action="bubble" style="--glow:#ff8a2a"><img src="assets/ui/btn-blaster.jpg" alt="Block Blaster"></button>
     </div>
+    <button class="shuffle-bar" data-action="shuffle"><span>🔀</span><b>Theme Shuffle</b><small>Clear the board</small></button>
 
     <footer class="menu-footer">
       <button class="square-btn" data-action="settings"><span>⚙️</span><small>Settings</small></button>

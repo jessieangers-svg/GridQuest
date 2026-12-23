@@ -93,7 +93,10 @@ const DROP = (() => {
     Sfx.play('invalid');
   }
   function hardDrop() {
+    const top = g.py;
     let d = 0; while (fits(g.piece, g.px, g.py + 1)) { g.py++; d++; }
+    if (d > 2) { const cs = L.cell, x = L.bx + (g.px + g.piece.w / 2) * cs, y0 = L.by + top * cs, y1 = L.by + (g.py + g.piece.h) * cs;
+      const s = (y1 - y0) * 0.85; playFx(6, x, (y0 + y1) / 2, s, s, { rot: Math.PI / 4, dur: 0.35 }); }
     g.score += d * 2; lock();
   }
   function clearRows(rows, helper = false) {
@@ -121,6 +124,9 @@ const DROP = (() => {
     if (full.length) {
       g.combo++;
       const same = clearRows(full), n = full.length;
+      full.forEach((y, k) => playFx(1, L.bx + L.ww / 2, L.by + (y + 0.5) * L.cell, L.ww * 1.2, L.cell * 2, { delay: k * 0.05 }));
+      if (same) playFx(4, L.bx + L.ww / 2, L.by + (full[0] + 0.5) * L.cell, L.cell * 5, L.cell * 5, { delay: 0.1 });
+      else if (n >= 3) playFx(5, L.bx + L.ww / 2, L.by + (full[0] + 0.5) * L.cell, L.ww, L.ww, { delay: 0.1, dur: 0.8 });
       const bonus = (20 * n * n + same * 60) * g.dLevel * Math.max(1, g.combo);
       g.score += bonus; g.lines += n; g.levelLines += n; save.stats.lines += n;
       g.shake = Math.min(12, 3 + n * 3);
@@ -134,10 +140,11 @@ const DROP = (() => {
   }
   function levelUp() {
     g.levelLines -= PER_LEVEL; g.dLevel++;
-    const t = THEMES[(g.startTheme + g.dLevel - 1) % THEMES.length];
+    const t = THEMES[(g.startTheme + g.dLevel - 1) % WORLDS];
     g.themeIndex = THEMES.indexOf(t);
     loadArt(t); g.ambient = makeAmbient(t); applyTheme(t); resize();
     confetti(); Sfx.play('win');
+    playFx(5, L.bx + L.ww / 2, L.by + L.wh * 0.4, L.ww * 1.1, L.ww * 1.1, { dur: 1 });
     toast(`Level ${g.dLevel}: welcome to ${t.name}! Faster now ⚡`);
   }
 
@@ -198,6 +205,7 @@ const DROP = (() => {
         for (const [x, y] of p.cells) drawBlock(ox + x * m, oy + y * m, m, p.color, t, k ? 0.75 : 1);
       });
       for (const p of g.particles) drawParticle(p);
+      drawFx();
       drawFloaters(t, cs * 0.75);
       if (g.hintT > 0) {
         ctx.globalAlpha = Math.min(1, g.hintT);
@@ -236,7 +244,7 @@ const DROP = (() => {
       e.preventDefault();
     },
     hud() {
-      const t = THEMES[g.themeIndex], nextWorld = THEMES[(g.startTheme + g.dLevel) % THEMES.length];
+      const t = THEMES[g.themeIndex], nextWorld = THEMES[(g.startTheme + g.dLevel) % WORLDS];
       return {
         label: `Level ${g.dLevel} · ${t.sub}`,
         chips: `<div class="goal-chip"><span class="gi">▦</span><span>${g.levelLines}/${PER_LEVEL} rows</span></div>
@@ -253,7 +261,7 @@ const DROP = (() => {
 MODES.drop = DROP;
 
 /* =====================================================================
-   BUBBLE BLASTER: aim and shoot bubbles; 3 or more of one kind pop, and
+   BLOCK BLASTER: aim and shoot bubbles; 3 or more of one kind pop, and
    anything left hanging falls. Clear them all to win the stage. Every
    few shots a new row pushes down; if bubbles reach the line, you lose.
    Touch: drag to aim, let go to shoot, tap the small bubble to swap.
@@ -363,6 +371,9 @@ const BUBBLE = (() => {
       let fell = 0;
       g.grid.forEach((r, a) => r.forEach((c, b) => { if (c >= 0 && !hang.has(a + ',' + b)) { const p = pos(a, b);
         g.falling.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 120, vy: -80 - Math.random() * 120, color: c }); r[b] = -1; fell++; } }));
+      const mid = group.reduce((a, [p, q]) => { const o = pos(p, q); return [a[0] + o.x / group.length, a[1] + o.y / group.length]; }, [0, 0]);
+      playFx(4, mid[0], mid[1], L.r * 6, L.r * 6);
+      if (fell >= 3) playFx(5, mid[0], mid[1] + L.r * 2, L.r * 10, L.r * 10, { delay: 0.1, dur: 0.8 });
       const pts = (group.length * 10 + fell * 25) * Math.max(1, g.combo);
       g.score += pts;
       floater(fell ? `+${pts}  ${fell} dropped!` : g.combo > 1 ? `+${pts}  Combo x${g.combo}!` : `+${pts}`);
@@ -383,9 +394,10 @@ const BUBBLE = (() => {
   }
 
   return {
-    name: 'Bubble Blaster',
+    name: 'Block Blaster',
     start(stage = save.bubble.stage) {
-      newGame('bubble', { themeIndex: stage % THEMES.length, seed: 31337 + stage * 7919, stage });
+      const k = stage % (WORLDS + 1), themeIndex = k === 0 ? THEMES.findIndex(t => t.id === 'blaster') : k - 1;
+      newGame('bubble', { themeIndex, seed: 31337 + stage * 7919, stage });
     },
     init(opts) {
       const S = settings(opts.stage, g.diff);
@@ -458,6 +470,7 @@ const BUBBLE = (() => {
       drawBubble(L.nx, L.sy, r * 0.72, g.nextB, t);
       hintText('⇄', L.nx, L.sy + r * 1.45, r * 0.7);
       for (const p of g.particles) drawParticle(p);
+      drawFx();
       drawFloaters(t, r * 1.4);
       if (g.hintT > 0) {
         ctx.globalAlpha = Math.min(1, g.hintT);
@@ -488,6 +501,7 @@ const BUBBLE = (() => {
             snapshot();
             g.shot = { x: L.sx, y: L.sy, vx: Math.cos(g.aim), vy: -Math.sin(g.aim), color: g.cur };
             g.cur = null; Sfx.play('tap'); buzz(8); updateHud();
+            playFx(6, L.sx + Math.cos(g.aim) * L.r * 3.2, L.sy - Math.sin(g.aim) * L.r * 3.2, L.r * 4.5, L.r * 4.5, { rot: -g.aim - Math.PI / 4, dur: 0.3 });
           }
           g.aim = null;
         }

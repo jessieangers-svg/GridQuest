@@ -29,7 +29,8 @@ const CONFIG = {
   scoreGoal: { base: 250, perLevel: 70 }, // Adventure score target = base + perLevel x (level - 1). Tune here.
   fingerLiftCells: 1.3,             // gap between fingertip and the dragged piece, in cells
   comboWindow: 3,                   // placements without a clear before the combo resets
-  shuffleFinishLine: 6,             // tiles left when Theme Shuffle starts biasing the tray
+  shuffleFinishLine: 6,
+  classicWorldEvery: 2000,          // High Score mode: points between world changes             // tiles left when Theme Shuffle starts biasing the tray
   saveKey: 'grid-quest.save',
   oldSaveKeys: ['critter-grid.save', 'tile-tumble.save'], // earlier names: progress carries over
   saveVersion: 1,
@@ -60,9 +61,9 @@ const THEMES = [
   { id: 'jungle', name: 'Rainbow Nature', sub: 'Dino Jungle', icon: '🦖',
     bg: '#2f7d3a', bg2: '#17491f', panel: '#4aa24e', accent: '#ffe066',
     board: '#1d4a22', empty: '#2a5e2f', frame: '#7a4f24',
-    blocks: ['#4cc23a', '#ffcf2e', '#e8413c', '#9b4fd6', '#2f8ef0', '#ff8a2a'],
-    colorNames: ['green', 'yellow', 'red', 'purple', 'blue', 'orange'],
-    symbols: ['leaf', 'sun', 'flower', 'petal', 'drop', 'leaf2'],
+    blocks: ['#e8413c', '#ff8a2a', '#ffcf2e', '#4cc23a', '#2f8ef0', '#9b4fd6'],
+    colorNames: ['T-rexes', 'triceratops', 'stegosaurs', 'long-necks', 'pterodactyls', 'ankylosaurs'],
+    symbols: ['emoji:🦖', 'emoji:🦕', 'leaf', 'emoji:🦕', 'emoji:🦅', 'leaf2'],
     style: 'soft', particle: { shape: 'leaf', gravity: 260, count: 4 },
     sound: { flavor: 'marimba', root: 392, scale: [0, 2, 4, 7, 9] } },
   { id: 'forge', name: 'Precious Metals', sub: 'Metal Forge', icon: '⚒️',
@@ -114,6 +115,15 @@ const THEMES = [
     style: 'rune', particle: { shape: 'leafdrift', gravity: 70, count: 4 },
     sound: { flavor: 'earth', root: 294, scale: [0, 2, 3, 7, 9] } },
 ];
+const WORLDS = THEMES.length;      // the 7 Adventure worlds; anything added after them belongs to one mode only
+THEMES.push({ id: 'blaster', name: 'Block Blaster', sub: 'Laser Base', icon: '⚡', modeOnly: true,
+  bg: '#1a0f3a', bg2: '#06040f', panel: '#2a1d5c', accent: '#3ff2ff',
+  board: 'rgba(8,10,24,0.88)', empty: '#141a2e', frame: '#5a6688',
+  blocks: ['#29d3ff', '#ff3f8e', '#5fe04a', '#ffd23a', '#a45cff', '#ff8a2a'],
+  colorNames: ['cyan', 'pink', 'green', 'yellow', 'purple', 'orange'],
+  symbols: ['circuit', 'circuit', 'circuit', 'circuit', 'circuit', 'circuit'],
+  style: 'neon', particle: { shape: 'neon', gravity: 0, count: 5 },
+  sound: { flavor: 'laser', root: 440, scale: [0, 3, 5, 7, 10] } });
 
 // ---------------------------------------------------------------------
 // 3. SAVE  - everything persistent lives in one JSON object.
@@ -124,7 +134,7 @@ const defaultSave = () => ({
   settings: { sound: true, haptics: true, difficulty: 'normal', menuTheme: 0, shuffleOrder: 'shuffled' },
   stars: {},          // { levelIndex: 1..3 }
   levelBest: {},      // { levelIndex: score }
-  best: { shuffle: 0, drop: 0, bubble: 0 },
+  best: { shuffle: 0, drop: 0, bubble: 0, classic: 0 },
   bubble: { stage: 0 },
   shuffle: { cleared: 0 },
   trophies: {},       // { trophyId: timestamp }
@@ -332,10 +342,10 @@ function adventureLevel(n, D = diff()) {
   const prefill = (i >= 3 ? 0.08 + i * 0.02 + zone * 0.01 : 0) + D.prefill;
   return { n, zone, seed: 1000 + n * 7919, goals, prefill: Math.min(0.4, prefill) };
 }
-const TOTAL_LEVELS = THEMES.length * CONFIG.levelsPerZone;
+const TOTAL_LEVELS = WORLDS * CONFIG.levelsPerZone;
 
 function shuffleThemeFor(k) {
-  const T = THEMES.length;
+  const T = WORLDS;
   if (save.settings.shuffleOrder === 'sequential') return k % T;
   const cycle = Math.floor(k / T), order = [...Array(T).keys()], r = new Rng(777 + cycle);
   for (let i = T - 1; i > 0; i--) { const j = r.int(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
@@ -423,7 +433,7 @@ function buzz(pattern) {
 // 9. GAME STATE  - `g` is the whole running game; null on menus.
 // ---------------------------------------------------------------------
 let g = null;
-const MODES = {};   // extra modes (Tumble Drop, Bubble Blaster) register here from modes.js
+const MODES = {};   // extra modes (Tumble Drop, Block Blaster) register here from modes.js
 let screen = 'menu';
 const currentTheme = () => THEMES[g ? g.themeIndex : save.settings.menuTheme];
 
@@ -437,7 +447,7 @@ function newGame(mode, opts) {
     score: 0, lines: 0, combo: 0, maxCombo: 0, sinceClear: 0, moves: 0, colorCleared: [0, 0, 0, 0, 0, 0],
     undoStack: [], undosLeft: D.undos, undosUsed: 0,
     over: false, lost: false, paused: false, drag: null,
-    particles: [], fx: [], floaters: [], shake: 0, time: 0, selected: null,
+    particles: [], fx: [], sfx: [], floaters: [], shake: 0, time: 0, selected: null,
     ambient: makeAmbient(THEMES[opts.themeIndex]),
   };
   loadArt(THEMES[opts.themeIndex]);
@@ -459,6 +469,21 @@ function startShuffle() {
   newGame('shuffle', { shuffleIndex: k, themeIndex: shuffleThemeFor(k), seed, prefill: makePrefill(new Rng(seed ^ 0xabcdef), density) });
 }
 
+/** High Score mode: endless 8 x 8, starting in the Theme Vault world; a new world every few thousand points. */
+function startClassic() {
+  newGame('classic', { themeIndex: save.settings.menuTheme || 0, seed: (Date.now() & 0xffffff) | 1 });
+  g.nextWorldAt = CONFIG.classicWorldEvery; g.startTheme = g.themeIndex;
+}
+function classicWorldCheck() {
+  if (g.score < g.nextWorldAt) return;
+  g.nextWorldAt += CONFIG.classicWorldEvery;
+  const t = THEMES[(g.themeIndex + 1) % WORLDS];
+  g.themeIndex = THEMES.indexOf(t);
+  loadArt(t); g.ambient = makeAmbient(t); applyTheme(t); resize();
+  confetti(); Sfx.play('win');
+  playFx(5, L.W / 2, L.by + L.bs / 2, L.bs, L.bs, { dur: 1 });
+  toast(`${g.score.toLocaleString()} points! Welcome to ${t.name} ${t.icon}`);
+}
 function goalProgress(goal) {
   switch (goal.type) {
     case 'score': return g.score;
@@ -513,6 +538,7 @@ function tryPlace(slot, gx, gy) {
     points += bonus; g.lines += nLines;
     save.stats.lines += nLines;
     spawnClearFx(cleared);
+    boardClearFx(lines, g.combo, nLines);
     g.shake = Math.min(12, 3 + nLines * 3);
     Sfx.play('clear', nLines + g.combo - 1);
     buzz(nLines > 1 ? [25, 40, 35] : 25);
@@ -525,6 +551,7 @@ function tryPlace(slot, gx, gy) {
     Sfx.play('place'); buzz(10);
   }
   g.score += points;
+  if (g.mode === 'classic') classicWorldCheck();
   updateHud();
 
   // win is checked BEFORE the tray refills (matters for the leftover-tray rule)
@@ -551,6 +578,7 @@ function helperBlast() {
 function win() {
   g.over = true;
   updateHud();          // light the stars
+  if (L) { playFx(5, L.W / 2, L.by + L.bs * 0.45, L.bs * 1.1, L.bs * 1.1, { dur: 1 }); playFx(4, L.W / 2, L.by + L.bs * 0.45, L.bs * 0.7, L.bs * 0.7, { delay: 0.15, dur: 0.9 }); }
   Sfx.play('win'); buzz([30, 50, 30, 50, 70]);
   confetti();
   let stars = 0, newBest = false;
@@ -580,7 +608,7 @@ function win() {
 function lose() {
   g.over = true; g.lost = true;
   let newBest = false;
-  if (MODES[g.mode]) { newBest = g.score > (save.best[g.mode] || 0); if (newBest) save.best[g.mode] = g.score; }
+  if (MODES[g.mode] || g.mode === 'classic') { newBest = g.score > (save.best[g.mode] || 0); if (newBest) save.best[g.mode] = g.score; }
   Sfx.play('lose'); buzz([60, 40, 60]);
   persist();
   setTimeout(() => { if (g && g.lost) showResult(false, 0, newBest); }, 600);
@@ -716,6 +744,8 @@ function loadArt(theme) {
     if (g && THEMES[g.themeIndex] === theme) resize();
   });
   load('cell.png', im => { a.cell = im; });
+  a.fx = [];
+  for (let i = 0; i < 6; i++) load(`fx-${i + 1}.png`, im => { a.fx[i] = im; });
   return a;
 }
 
@@ -909,6 +939,36 @@ function confetti() {
   const t = THEMES[g.themeIndex];
   for (let i = 0; i < 90; i++) addParticle(L.W / 2, L.by + L.bs * 0.4, t.blocks[i % 6], { shape: i % 2 ? t.particle.shape : 'confetti', gravity: 320 }, 1.8);
 }
+/* Painted special effects (assets/<theme>/fx-1..6.png):
+   1 row beam  2 column beam  3 cross  4 starburst  5 ring  6 streak.
+   Beams sweep out along their line; the rest pop and fade. Nothing shows if a theme has no effect art. */
+function playFx(kind, x, y, w, h, opt = {}) {
+  const art = ART[THEMES[g.themeIndex].id], im = art && art.fx && art.fx[kind - 1];
+  if (!im || !g || reduceMotion) return;
+  g.sfx.push({ im, kind, x, y, w, h, rot: opt.rot || 0, t: -(opt.delay || 0), dur: opt.dur || (kind <= 2 ? 0.5 : 0.6), delay: opt.delay || 0 });
+}
+function drawFx() {
+  for (const f of g.sfx) {
+    if (f.t < 0) continue;
+    const k = Math.min(1, f.t / f.dur), ease = 1 - Math.pow(1 - k, 3);
+    const alpha = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88;
+    const sx = f.kind === 1 ? 0.35 + 0.75 * ease : f.kind === 2 ? 1 : 0.55 + 0.6 * ease;
+    const sy = f.kind === 2 ? 0.35 + 0.75 * ease : f.kind === 1 ? 1 : 0.55 + 0.6 * ease;
+    ctx.save(); ctx.globalAlpha = Math.max(0, alpha); ctx.globalCompositeOperation = 'screen';
+    ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(sx, sy);
+    ctx.drawImage(f.im, -f.w / 2, -f.h / 2, f.w, f.h);
+    ctx.restore();
+  }
+}
+/** The effects for clearing rows and columns on the 8 x 8 board. */
+function boardClearFx(lines, combo, nLines) {
+  const cs = L.cell, cx = L.bx + L.bs / 2, cy = L.by + L.bs / 2;
+  lines.rows.forEach((y, k) => playFx(1, cx, L.by + (y + 0.5) * cs, L.bs * 1.2, cs * 2, { delay: k * 0.05 }));
+  lines.cols.forEach((x, k) => playFx(2, L.bx + (x + 0.5) * cs, cy, cs * 2, L.bs * 1.2, { delay: k * 0.05 }));
+  lines.rows.forEach(y => lines.cols.forEach(x => playFx(3, L.bx + (x + 0.5) * cs, L.by + (y + 0.5) * cs, cs * 3.4, cs * 3.4, { delay: 0.08 })));
+  if (nLines >= 3) playFx(5, cx, cy, L.bs * 0.95, L.bs * 0.95, { delay: 0.1, dur: 0.8 });
+  else if (combo >= 2) playFx(4, cx, cy, cs * 4.5, cs * 4.5, { delay: 0.1 });
+}
 function floater(text) { g.floaters.push({ text, x: L.W / 2, y: L.by + L.bs * 0.45, life: 1.3, max: 1.3 }); }
 
 function update(dt) {
@@ -925,6 +985,8 @@ function update(dt) {
   for (const f of g.floaters) { f.life -= dt; f.y -= 45 * dt; }
   g.floaters = g.floaters.filter(f => f.life > 0);
   g.shake = Math.max(0, g.shake - 40 * dt);
+  for (const f of g.sfx) f.t += dt;
+  g.sfx = g.sfx.filter(f => f.t < f.dur);
   if (MODES[g.mode]) MODES[g.mode].update(dt);
 }
 
@@ -1201,6 +1263,7 @@ function render() {
   if (d) drawPiece(dragItem, d.px, d.py, cs, t, 0.95);
 
   for (const p of g.particles) drawParticle(p);
+  drawFx();
   for (const f of g.floaters) {
     const a = Math.min(1, f.life / f.max * 2);
     ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1238,7 +1301,7 @@ function applyTheme(t) {
   app.style.backgroundImage = art && art.bg && screen === 'game' ? `linear-gradient(rgba(0,0,0,.15), rgba(0,0,0,.35)), url(${art.bg.src})` : '';
   app.classList.toggle('has-art', !!app.style.backgroundImage);
 }
-const MENU_LOOK = { bg: '#1f63b8', bg2: '#154a92', panel: '#2a72c9', accent: '#ffd23f' };
+const MENU_LOOK = { bg: '#141a4a', bg2: '#05061a', panel: '#22306e', accent: '#3ff2ff' };
 
 function showScreen(name) {
   screen = name;
@@ -1304,6 +1367,13 @@ function updateHud() {
     // stars light up only once the level is won; during play they stay dim, and Undo knocks one off
     const stars = g.kid ? 3 : Math.max(1, 3 - g.undosUsed), lit = g.over && !g.lost;
     $('#hud-stars').innerHTML = [1, 2, 3].map(k => `<span class="${lit && k <= stars ? '' : k <= stars ? 'dim' : 'off'}">⭐</span>`).join('');
+  } else if (g.mode === 'classic') {
+    const t = THEMES[g.themeIndex], best = save.best.classic || 0, toNext = g.nextWorldAt - g.score;
+    $('#hud-level').textContent = `High Score · ${t.sub}`;
+    chips = `<div class="goal-chip"><span class="gi">🏆</span><span>${Math.max(best, g.score).toLocaleString()}</span></div>
+             <div class="goal-chip"><span class="gi">${THEMES[(g.themeIndex + 1) % WORLDS].icon}</span><span>${toNext.toLocaleString()} to go</span></div>`;
+    pct = 1 - toNext / CONFIG.classicWorldEvery;
+    $('#hud-stars').innerHTML = '';
   } else {
     const left = countFilled(g.board);
     g.startTiles = g.startTiles || Math.max(left, 1);
@@ -1327,7 +1397,7 @@ function renderMap() {
   const LPZ = CONFIG.levelsPerZone;
   const current = [...Array(TOTAL_LEVELS).keys()].find(n => !(save.stars[n] > 0)) ?? TOTAL_LEVELS - 1;
   let html = '';
-  THEMES.forEach((t, z) => {
+  THEMES.slice(0, WORLDS).forEach((t, z) => {
     const zoneOpen = z * LPZ <= current;
     html += `<div class="zone ${zoneOpen ? '' : 'locked'}" style="--zp:${t.panel};--zb:${t.bg2};--za:${t.accent}">
       <span class="zone-art">${t.icon}</span><span class="zone-art left">${ZONE_PROPS[z] || ''}</span>
@@ -1356,26 +1426,27 @@ function showResult(won, stars, newBest) {
   const goals = g.mode === 'adventure'
     ? g.level.goals.map(goal => `<li class="${goalProgress(goal) >= goal.target ? 'done' : 'miss'}">${goalLabel(goal, theme)}</li>`).join('')
     : MODES[g.mode] ? MODES[g.mode].resultGoals(won)
+    : g.mode === 'classic' ? `<li class="done">${g.lines} lines cleared</li><li class="done">Reached ${THEMES[g.themeIndex].name}</li>`
     : `<li class="${won ? 'done' : 'miss'}">Clear every tile</li>`;
   const best = g.mode === 'adventure' ? (save.levelBest[g.levelIndex] || 0) : (save.best[g.mode] || 0);
   const canUndo = !won && g.undosLeft > 0 && g.undoStack.length > 0;
   const M = MODES[g.mode];
-  const hasNext = M ? M.hasNext(won) : g.mode === 'shuffle' || g.levelIndex + 1 < TOTAL_LEVELS;
+  const hasNext = g.mode === 'classic' ? false : M ? M.hasNext(won) : g.mode === 'shuffle' || g.levelIndex + 1 < TOTAL_LEVELS;
   $('#modal-card').classList.toggle('victory', won);
   showModal(`
     ${won ? `<div class="rays"></div><div class="mascot">${theme.icon}<span>🎉</span></div>` : ''}
-    <div class="banner"><span>${M ? M.banner(won) : won ? (g.mode === 'shuffle' ? 'Board Clear!' : 'Level Clear!') : 'Out of Moves'}</span></div>
+    <div class="banner"><span>${g.mode === 'classic' ? (newBest ? 'New High Score!' : 'Out of Moves') : M ? M.banner(won) : won ? (g.mode === 'shuffle' ? 'Board Clear!' : 'Level Clear!') : 'Out of Moves'}</span></div>
     ${g.mode === 'adventure' ? `<div class="stars" aria-label="${stars} of 3 stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>` : ''}
     <div class="result-score">Score<b>${g.score.toLocaleString()}</b>
       ${newBest ? '<span class="new-best">New Best!</span>' : `<small>Best ${best.toLocaleString()}</small>`}</div>
-    <ul class="goals"><h4>${M && g.mode === 'drop' ? 'Your Run' : won ? 'Goals Met' : 'Goals'}</h4>${goals}</ul>
+    <ul class="goals"><h4>${(M && g.mode === 'drop') || g.mode === 'classic' ? 'Your Run' : won ? 'Goals Met' : 'Goals'}</h4>${goals}</ul>
     ${won && g.mode === 'adventure' && !g.kid && stars < 3 ? `<p><small>Tip: finish without Undo for 3 stars.</small></p>` : ''}
     ${won && g.mode === 'shuffle' ? `<p><small>Next theme: ${THEMES[shuffleThemeFor(save.shuffle.cleared)].name}</small></p>` : ''}
     <div class="modal-actions">
       ${(won || M) && hasNext ? `<button class="btn green" data-action="next">${M ? 'Next Stage' : g.mode === 'shuffle' ? 'Next Board' : 'Next Level'}</button>` : ''}
       ${canUndo ? `<button class="btn gold" data-action="undo">↶ Undo (${g.undosLeft} left)</button>` : ''}
       <div class="row">
-        <button class="btn ${M && !won ? 'green' : 'blue small'}" data-action="replay">↻ ${won ? 'Replay' : M && g.mode === 'drop' ? 'Play Again' : 'Try Again'}</button>
+        <button class="btn ${(M || g.mode === 'classic') && !won ? 'green' : 'blue small'}" data-action="replay">↻ ${won ? 'Replay' : (M && g.mode === 'drop') || g.mode === 'classic' ? 'Play Again' : 'Try Again'}</button>
         <button class="btn blue small" data-action="${g.mode === 'adventure' ? 'map' : 'menu'}">${g.mode === 'adventure' ? 'Map' : 'Menu'}</button>
       </div>
     </div>`, true);
@@ -1420,7 +1491,7 @@ function showSettings(confirmReset = false) {
 }
 function showVault() {
   const current = [...Array(TOTAL_LEVELS).keys()].find(n => !(save.stars[n] > 0)) ?? TOTAL_LEVELS - 1;
-  const items = THEMES.map((t, z) => {
+  const items = THEMES.slice(0, WORLDS).map((t, z) => {
     const open = z * CONFIG.levelsPerZone <= current;
     return `<button class="vault-item ${save.settings.menuTheme === z ? 'selected' : ''}" style="--zp:${t.panel};--zb:${t.bg2}"
       ${open ? `data-action="pick-theme" data-theme="${z}"` : 'disabled'}>
@@ -1438,7 +1509,7 @@ const TROPHIES = [
   { id: 'triple', icon: '💥', name: 'Triple Trouble', desc: 'Clear 3 lines with one piece.' },
   { id: 'combo4', icon: '🔥', name: 'On Fire', desc: 'Reach a x4 combo.' },
   { id: 'no_undo', icon: '🎯', name: 'Sharp Shooter', desc: 'Win a level with no Undo.' },
-  ...THEMES.map((t, z) => ({ id: 'zone_' + z, icon: t.icon, name: `${t.name} Hero`, desc: `Finish Zone ${z + 1}.` })),
+  ...THEMES.slice(0, WORLDS).map((t, z) => ({ id: 'zone_' + z, icon: t.icon, name: `${t.name} Hero`, desc: `Finish Zone ${z + 1}.` })),
   { id: 'shuffle1', icon: '🔀', name: 'Clean Sweep', desc: 'Clear a Theme Shuffle board.' },
   { id: 'shuffle10', icon: '🌈', name: 'Theme Hopper', desc: 'Clear 10 Theme Shuffle boards.' },
   { id: 'stars50', icon: '⭐', name: 'Star Collector', desc: 'Earn 50 stars.' },
@@ -1466,6 +1537,7 @@ function toast(msg) {
 const actions = {
   adventure: () => showScreen('map'),
   shuffle: startShuffle,
+  classic: startClassic,
   drop: () => MODES.drop.start(),
   bubble: () => MODES.bubble.start(),
   soon: () => toast('Coming soon! 🚧'),
@@ -1475,7 +1547,7 @@ const actions = {
   pause: pauseGame,
   resume: () => { if (g) g.paused = false; hideModal(); },
   undo: undo,
-  replay: () => { if (!g) return; MODES[g.mode] ? MODES[g.mode].replay() : g.mode === 'adventure' ? startAdventure(g.levelIndex) : startShuffle(); },
+  replay: () => { if (!g) return; g.mode === 'classic' ? startClassic() : MODES[g.mode] ? MODES[g.mode].replay() : g.mode === 'adventure' ? startAdventure(g.levelIndex) : startShuffle(); },
   next: () => { if (!g) return; MODES[g.mode] ? MODES[g.mode].next() : g.mode === 'adventure' ? startAdventure(g.levelIndex + 1) : startShuffle(); },
   settings: () => { if (g && !g.over) { g.paused = true; g.drag = null; } showSettings(); },
   vault: showVault,

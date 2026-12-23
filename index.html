@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets us draw under the notch; user-scalable=no blocks pinch zoom -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1f63b8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Grid Quest</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SCREEN 1: MAIN MENU ============ -->
+  <section id="screen-menu" class="screen active">
+    <h1 class="logo" id="logo"></h1>
+
+    <button class="adventure-card" data-action="adventure">
+      <span class="adv-icon">🗺️</span>
+      <span class="adv-title">Adventure Mode</span>
+      <span class="btn green">Play Now</span>
+    </button>
+
+    <div class="mode-grid">
+      <button class="mode-card shuffle" data-action="shuffle">
+        <span class="mode-icon">🔀</span><b>Theme Shuffle</b><small>Clear the board</small>
+      </button>
+      <button class="mode-card falling" data-action="soon">
+        <span class="mode-icon">⬇️</span><b>Falling Blocks</b><small>Coming soon</small>
+      </button>
+      <button class="mode-card bubble" data-action="soon">
+        <span class="mode-icon">🫧</span><b>Bubble Pop</b><small>Coming soon</small>
+      </button>
+    </div>
+
+    <footer class="menu-footer">
+      <button class="square-btn" data-action="settings"><span>⚙️</span><small>Settings</small></button>
+      <button class="square-btn" data-action="vault"><span>🎨</span><small>Theme Vault</small></button>
+      <button class="square-btn" data-action="trophies"><span>🏆</span><small>Trophies</small></button>
+      <label class="kid-toggle">
+        <small>Kid-Friendly</small>
+        <input type="checkbox" id="kid-toggle">
+        <span class="switch"><span class="knob"></span></span>
+      </label>
+    </footer>
+    <button class="btn blue small hidden" id="install-btn" data-action="install">📲 Install App</button>
+  </section>
+
+  <!-- ============ SCREEN 2: ADVENTURE MAP ============ -->
+  <section id="screen-map" class="screen">
+    <header class="bar">
+      <button class="icon-btn" data-action="menu" aria-label="Back">‹</button>
+      <div class="star-pill"><span>⭐</span><span id="map-stars">0 / 0</span></div>
+      <span class="bar-spacer"></span>
+    </header>
+    <div id="map-list" class="map-list scroll"></div>
+  </section>
+
+  <!-- ============ SCREEN 3: GAMEPLAY ============ -->
+  <section id="screen-game" class="screen">
+    <header class="hud">
+      <div class="hud-panel hud-left">
+        <div class="hud-btns">
+          <button class="icon-btn small" data-action="pause" aria-label="Pause">❚❚</button>
+          <button class="icon-btn small" data-action="settings" aria-label="Settings">⚙️</button>
+        </div>
+        <div class="level-tag" id="hud-level">Level 1</div>
+      </div>
+      <div class="hud-panel hud-center">
+        <small>Score</small>
+        <div class="score" id="hud-score">0</div>
+        <div class="star-bar"><div class="goal-fill" id="goal-fill"></div><span class="bar-stars" id="hud-stars"></span></div>
+        <small>Best: <span id="hud-best">0</span></small>
+      </div>
+      <div class="hud-panel hud-right">
+        <small>Goal</small>
+        <div id="hud-goals" class="hud-goals"></div>
+      </div>
+    </header>
+    <div class="undo-row">
+      <button class="undo-chip" data-action="undo" id="undo-btn">↶ <span>Undo<small id="undo-count">3/3 left</small></span></button>
+    </div>
+    <div id="stage" class="stage"><canvas id="game-canvas"></canvas></div>
+  </section>
+
+  <!-- ============ POPUPS (victory, pause, settings...) ============ -->
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modal-card"></div></div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

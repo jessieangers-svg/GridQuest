@@ -117,7 +117,7 @@ const THEMES = [
 ];
 const WORLDS = THEMES.length;      // the 7 Adventure worlds; anything added after them belongs to one mode only
 THEMES.push({ id: 'blaster', name: 'Block Blaster', sub: 'Laser Base', icon: '⚡', modeOnly: true,
-  bg: '#1a0f3a', bg2: '#06040f', panel: '#2a1d5c', accent: '#3ff2ff',
+  bg: '#1a0f3a', bg2: '#06040f', panel: '#2a1d5c', accent: '#ff9a2a',
   board: 'rgba(8,10,24,0.88)', empty: '#141a2e', frame: '#5a6688',
   blocks: ['#29d3ff', '#ff3f8e', '#5fe04a', '#ffd23a', '#a45cff', '#ff8a2a'],
   colorNames: ['cyan', 'pink', 'green', 'yellow', 'purple', 'orange'],
@@ -469,16 +469,16 @@ function startShuffle() {
   newGame('shuffle', { shuffleIndex: k, themeIndex: shuffleThemeFor(k), seed, prefill: makePrefill(new Rng(seed ^ 0xabcdef), density) });
 }
 
-/** High Score mode: endless 8 x 8, starting in the Theme Vault world; a new world every few thousand points. */
+/** High Score mode: endless 8 x 8 in a random world; every few thousand points, a different random world. */
+function randomWorld(not) { let k; do { k = Math.floor(Math.random() * WORLDS); } while (k === not && WORLDS > 1); return k; }
 function startClassic() {
-  newGame('classic', { themeIndex: save.settings.menuTheme || 0, seed: (Date.now() & 0xffffff) | 1 });
+  newGame('classic', { themeIndex: randomWorld(-1), seed: (Date.now() & 0xffffff) | 1 });
   g.nextWorldAt = CONFIG.classicWorldEvery; g.startTheme = g.themeIndex;
 }
 function classicWorldCheck() {
   if (g.score < g.nextWorldAt) return;
   g.nextWorldAt += CONFIG.classicWorldEvery;
-  const t = THEMES[(g.themeIndex + 1) % WORLDS];
-  g.themeIndex = THEMES.indexOf(t);
+  g.themeIndex = randomWorld(g.themeIndex); const t = THEMES[g.themeIndex];
   loadArt(t); g.ambient = makeAmbient(t); applyTheme(t); resize();
   confetti(); Sfx.play('win');
   playFx(5, L.W / 2, L.by + L.bs / 2, L.bs, L.bs, { dur: 1 });
@@ -1371,7 +1371,7 @@ function updateHud() {
     const t = THEMES[g.themeIndex], best = save.best.classic || 0, toNext = g.nextWorldAt - g.score;
     $('#hud-level').textContent = `High Score · ${t.sub}`;
     chips = `<div class="goal-chip"><span class="gi">🏆</span><span>${Math.max(best, g.score).toLocaleString()}</span></div>
-             <div class="goal-chip"><span class="gi">${THEMES[(g.themeIndex + 1) % WORLDS].icon}</span><span>${toNext.toLocaleString()} to go</span></div>`;
+             <div class="goal-chip"><span class="gi">🎲</span><span>${toNext.toLocaleString()} to go</span></div>`;
     pct = 1 - toNext / CONFIG.classicWorldEvery;
     $('#hud-stars').innerHTML = '';
   } else {
@@ -1479,11 +1479,6 @@ function showSettings(confirmReset = false) {
     <div class="setting-row"><span>Difficulty</span>
       <select data-setting="difficulty">${DIFF_ORDER.map(k => `<option value="${k}" ${save.settings.difficulty === k ? 'selected' : ''}>${DIFFICULTY[k].icon} ${DIFFICULTY[k].label}</option>`).join('')}</select></div>
     <p style="text-align:left;margin:4px 4px 8px"><small>${diff().note}${g ? ' Takes effect from the next game.' : ''}</small></p>
-    <div class="setting-row"><span>Theme Shuffle Order</span>
-      <select data-setting="shuffleOrder">
-        <option value="shuffled" ${save.settings.shuffleOrder === 'shuffled' ? 'selected' : ''}>Shuffled</option>
-        <option value="sequential" ${save.settings.shuffleOrder === 'sequential' ? 'selected' : ''}>In Order</option>
-      </select></div>
     <div class="modal-actions">
       <button class="btn ${confirmReset ? 'red' : 'blue'} small" data-action="${confirmReset ? 'reset-yes' : 'reset'}">${confirmReset ? 'Tap Again to Erase Everything' : 'Reset Progress'}</button>
       <button class="btn green" data-action="close">Done</button>
@@ -1555,6 +1550,7 @@ const actions = {
   close: () => { hideModal(); if (g && !g.over) g.paused = false; },
   'toggle-sound': () => { save.settings.sound = !save.settings.sound; persist(); g && (g.paused = false); pauseGame(); },
   difficulty: showDifficulty,
+  more: showMore,
   'pick-diff': b => { save.settings.difficulty = b.dataset.diff; persist(); syncMenu(); showDifficulty(); toast(`${diff().icon} ${diff().label}: ${diff().note}`); },
   'pick-theme': b => { save.settings.menuTheme = +b.dataset.theme; persist(); applyTheme(THEMES[save.settings.menuTheme]); showVault(); },
   reset: () => showSettings(true),
@@ -1581,6 +1577,14 @@ function showDifficulty() {
       return `<button class="diff-opt ${save.settings.difficulty === k ? 'on' : ''}" data-action="pick-diff" data-diff="${k}">
         <span class="di">${D.icon}</span><span><b>${D.label}</b><small>${D.note}</small></span></button>`; }).join('')}</div>
     <div class="modal-actions"><button class="btn green" data-action="close">Done</button></div>`);
+}
+function showMore() {
+  const item = (act, icon, name, note) => `<button class="more-opt" data-action="${act}"><svg viewBox="0 0 24 24"><use href="#${icon}"/></svg><span><b>${name}</b><small>${note}</small></span></button>`;
+  showModal(`<h2>Menu</h2><div class="more-list">
+    ${item('settings', 'i-sliders', 'Settings', 'Sound, vibration and more.')}
+    ${item('vault', 'i-palette', 'Theme Vault', 'Pick your favourite world.')}
+    ${item('trophies', 'i-trophy', 'Trophies', 'See what you have earned.')}
+    </div><div class="modal-actions"><button class="btn green" data-action="close">Close</button></div>`);
 }
 function syncMenu() { const D = diff(); $('#diff-label').textContent = `${D.icon} ${D.label}`; }
 

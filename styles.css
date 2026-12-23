@@ -327,3 +327,37 @@ button:disabled { cursor: default; }
 #screen-menu .menu-footer { background: rgba(10,14,40,.6); border: 1px solid rgba(120,160,255,.25); }
 /* short phones: shrink the logo so everything fits without scrolling */
 @media (prefers-reduced-motion: reduce) { .logo-img { animation: none; } }
+
+/* ---------------- Menu footer: one gear + difficulty, in the logo's gold and cyan ---------------- */
+#screen-menu .menu-footer { background: none; border: 0; padding: 4px 0; width: min(100%, 400px); justify-content: space-between; align-items: center; }
+.neon-btn { color: #7ff6ff; border: 2px solid #f2c14e; border-radius: 18px;
+  background: linear-gradient(#1b2a6b, #0b1238);
+  box-shadow: 0 0 0 2px rgba(63,242,255,.35) inset, 0 0 12px rgba(63,242,255,.45), 0 6px 12px rgba(0,0,0,.45); }
+.neon-btn:active { transform: scale(.95); }
+.neon-btn.round { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; }
+.neon-btn.round svg { width: 30px; height: 30px; filter: drop-shadow(0 0 4px #3ff2ff); }
+#screen-menu .diff-btn.neon-btn { padding: 8px 18px; background: linear-gradient(#1b2a6b, #0b1238); color: #fff; }
+#screen-menu .diff-btn.neon-btn small { color: #7ff6ff; }
+.shuffle-bar { background: linear-gradient(#1b2a6b, #0b1238); border: 2px solid rgba(63,242,255,.6);
+  box-shadow: 0 0 10px rgba(63,242,255,.35); }
+.shuffle-bar span { color: #7ff6ff; font-weight: 900; }
+.more-list { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.more-opt { display: flex; align-items: center; gap: 14px; text-align: left; padding: 12px 14px; border-radius: 16px;
+  background: linear-gradient(#1b2a6b, #0b1238); color: #fff; border: 2px solid #f2c14e;
+  box-shadow: 0 0 10px rgba(63,242,255,.3); }
+.more-opt svg { width: 32px; height: 32px; color: #7ff6ff; flex: none; filter: drop-shadow(0 0 4px #3ff2ff); }
+.more-opt b { display: block; font-size: 17px; } .more-opt small { opacity: .8; }
+
+/* ---------------- Popups in the logo's navy, gold and cyan ---------------- */
+.modal { background: rgba(3, 5, 20, .7); }
+.modal-card { color: #fff; background: linear-gradient(#1c2a6e, #0a1033); border: 3px solid #f2c14e;
+  box-shadow: 0 0 0 2px rgba(63,242,255,.35) inset, 0 0 24px rgba(63,242,255,.35), 0 12px 30px rgba(0,0,0,.55); }
+.modal-card h2 { color: #fff; text-shadow: 0 0 10px rgba(63,242,255,.7), 0 3px 0 #05081c; letter-spacing: 1px; }
+.modal-card .goals { background: rgba(255,255,255,.07); border: 1px solid rgba(63,242,255,.25); }
+.modal-card .goals li.done::before { color: #5fe04a; }
+.modal-card .goals li.miss::before { color: #ff6b6b; }
+.modal-card .new-best { color: #ffd23f; }
+.modal-card .result-score b { color: #ffd23f; }
+.modal-card label, .modal-card p, .modal-card small { color: inherit; }
+.modal-card select { background: #0b1238; color: #fff; border: 2px solid rgba(63,242,255,.5); border-radius: 10px; }
+#install-btn { background: linear-gradient(#1b2a6b, #0b1238); color: #7ff6ff; border: 2px solid #f2c14e; box-shadow: 0 0 10px rgba(63,242,255,.4); }

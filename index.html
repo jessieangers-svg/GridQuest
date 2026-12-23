@@ -28,14 +28,18 @@
       <button class="mode-tile" data-action="drop" style="--glow:#b479ff"><img src="assets/ui/btn-tumble.jpg" alt="Tumble Mode"></button>
       <button class="mode-tile" data-action="bubble" style="--glow:#ff8a2a"><img src="assets/ui/btn-blaster.jpg" alt="Block Blaster"></button>
     </div>
-    <button class="shuffle-bar" data-action="shuffle"><span>🔀</span><b>Theme Shuffle</b><small>Clear the board</small></button>
+    <button class="shuffle-bar hidden" data-action="shuffle"><span>⇄</span><b>Theme Shuffle</b><small>Clear the board</small></button>
 
     <footer class="menu-footer">
-      <button class="square-btn" data-action="settings"><span>⚙️</span><small>Settings</small></button>
-      <button class="square-btn" data-action="vault"><span>🎨</span><small>Theme Vault</small></button>
-      <button class="square-btn" data-action="trophies"><span>🏆</span><small>Trophies</small></button>
-      <button class="diff-btn" data-action="difficulty"><small>Difficulty</small><b id="diff-label">⭐ Normal</b></button>
+      <button class="neon-btn round" data-action="more" aria-label="Settings, Theme Vault and Trophies"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg></button>
+      <button class="neon-btn diff-btn" data-action="difficulty"><small>Difficulty</small><b id="diff-label">⭐ Normal</b></button>
     </footer>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></g></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1.3-1.6-1.3-3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-3.9-4-7-9-7z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/></g></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v3M8 21h8M9 17h6v4H9z"/></g></symbol>
+    </svg>
     <button class="btn blue small hidden" id="install-btn" data-action="install">📲 Install App</button>
   </section>
 

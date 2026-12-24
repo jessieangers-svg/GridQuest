@@ -132,7 +132,7 @@ const DROP = (() => {
       g.shake = Math.min(12, 3 + n * 3);
       Sfx.play('clear', n + g.combo - 1); buzz(n > 1 ? [25, 40, 35] : 25);
       floater(same ? `+${bonus}  Colour Row!` : g.combo > 1 ? `+${bonus}  Combo x${g.combo}!` : `+${bonus}`);
-      award('first_line'); if (n >= 3) award('triple');
+      award('first_line'); if (n >= 3) award('triple'); if (same) award('colour_row');
       if (g.levelLines >= PER_LEVEL) levelUp();
     } else { g.combo = 0; Sfx.play('place'); buzz(10); }
     updateHud();
@@ -537,7 +537,8 @@ function drawBubble(cx, cy, r, colorIndex, theme, alpha = 1) {
   const R = r * 1.1547 * 0.94;                     // a small gap between neighbours
   ctx.save(); ctx.globalAlpha = alpha;
   hexPath(cx, cy, R); ctx.clip();
-  drawBlock(cx - r * 1.3, cy - r * 1.3, r * 2.6, colorIndex, theme, alpha);
+  const k = 1.3 * (theme.hexArt || 1);
+  drawBlock(cx - r * k, cy - r * k, r * k * 2, colorIndex, theme, alpha);
   const shine = ctx.createLinearGradient(cx, cy - R, cx, cy + R);
   shine.addColorStop(0, 'rgba(255,255,255,0.30)'); shine.addColorStop(0.4, 'rgba(255,255,255,0.04)'); shine.addColorStop(1, 'rgba(0,0,0,0.30)');
   ctx.fillStyle = shine; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);

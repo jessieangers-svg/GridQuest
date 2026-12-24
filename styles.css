@@ -361,3 +361,105 @@ button:disabled { cursor: default; }
 .modal-card label, .modal-card p, .modal-card small { color: inherit; }
 .modal-card select { background: #0b1238; color: #fff; border: 2px solid rgba(63,242,255,.5); border-radius: 10px; }
 #install-btn { background: linear-gradient(#1b2a6b, #0b1238); color: #7ff6ff; border: 2px solid #f2c14e; box-shadow: 0 0 10px rgba(63,242,255,.4); }
+
+/* =====================================================================
+   Storybook look (Dec 23): title background, gold emblem, painted cards,
+   island map, painted stones, stars, badges and the explorers.
+   ===================================================================== */
+#screen-menu { background: url(assets/ui/title-bg.jpg) center / cover no-repeat; gap: 12px; }
+#screen-menu::before { background: linear-gradient(rgba(10,14,50,.15), rgba(10,14,50,0) 30%, rgba(10,14,50,.35)); }
+.menu-spacer { flex: 1; }
+.title-emblem { margin: 4px 0 0; width: min(94%, 400px, 44vh); position: relative; display: grid; place-items: center; }
+.title-emblem img { width: 100%; height: auto; filter: drop-shadow(0 8px 14px rgba(0,0,0,.4)); }
+.title-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: .9; transform: translateY(-2%); }
+.title-text b { position: relative; font-family: "Arial Black", "Segoe UI Black", Impact, var(--font); font-weight: 900;
+  font-size: min(15vw, 66px, 7.4vh); letter-spacing: 2px; text-transform: uppercase; color: transparent;
+  background: linear-gradient(#fff6c8 10%, #ffd34d 45%, #f29a12 85%); -webkit-background-clip: text; background-clip: text; }
+.title-text b::before { content: attr(data-t); position: absolute; inset: 0; z-index: -1; color: #4a2300;
+  -webkit-text-stroke: 9px #4a2300; text-shadow: 0 6px 0 #2a1400, 0 10px 14px rgba(0,0,0,.45); }
+.title-text b:last-child { font-size: min(13vw, 56px, 6.4vh); }
+
+.adv-card { width: min(100%, 400px); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 8px; border-radius: 22px;
+  background: linear-gradient(#ffe27a, #f4b021); border: 3px solid #fff1b0; color: #fff; text-align: left;
+  box-shadow: inset 0 -6px 0 rgba(150,80,0,.35), 0 8px 18px rgba(0,0,0,.35); }
+.adv-card img { width: min(30vw, 128px, 15vh); height: auto; filter: drop-shadow(0 3px 3px rgba(0,0,0,.25)); }
+.adv-card b { display: block; font-size: min(8vw, 34px); font-weight: 900; text-transform: uppercase; -webkit-text-stroke: 6px #9a5a00; paint-order: stroke fill; text-shadow: 0 4px 0 #7a4600; }
+.adv-card small { color: #6b3d00; font-weight: 800; font-size: 13px; }
+.adv-card:active, .mode-card2:active { transform: scale(.97); }
+.mode-row { width: min(100%, 400px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mode-card2 { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 6px 10px;
+  border-radius: 20px; color: #fff; background: linear-gradient(#22337a, #0e1645); border: 3px solid #f2c14e;
+  box-shadow: inset 0 0 0 2px rgba(120,190,255,.25), 0 8px 16px rgba(0,0,0,.4); }
+.mode-card2 img { height: min(22vw, 96px, 11vh); width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.mode-card2 b { font-size: 13px; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; }
+
+/* footer: navy + gold, like the emblem */
+.neon-btn { color: #fff; border-color: #f2c14e; background: linear-gradient(#22337a, #0e1645);
+  box-shadow: inset 0 0 0 2px rgba(120,190,255,.25), 0 6px 12px rgba(0,0,0,.45); }
+.neon-btn.round img { width: 34px; height: 34px; }
+#screen-menu .diff-btn.neon-btn { background: linear-gradient(#22337a, #0e1645); }
+#screen-menu .diff-btn.neon-btn small { color: #ffd34d; }
+#install-btn { background: linear-gradient(#22337a, #0e1645); color: #ffd34d; box-shadow: 0 6px 12px rgba(0,0,0,.35); }
+
+/* painted HUD icons */
+.icon-btn img { width: 60%; height: 60%; object-fit: contain; pointer-events: none; }
+.undo-chip img { width: 24px; height: 24px; object-fit: contain; }
+
+/* popups: gold accents to match */
+.modal-card { box-shadow: inset 0 0 0 2px rgba(120,190,255,.2), 0 12px 30px rgba(0,0,0,.55); }
+.modal-card h2 { text-shadow: 0 3px 0 #05081c; color: #ffe27a; }
+.more-opt svg { color: #ffd34d; filter: none; }
+.offline-line { margin: 0 0 4px; font-size: 13px; color: #9fe6a0; min-height: 1em; }
+
+/* victory: painted stars, ribbon banner, explorer */
+.stars span img { width: 58px; height: auto; display: block; }
+.stars span:nth-child(2) img { width: 74px; }
+.stars { display: flex; justify-content: center; align-items: flex-end; gap: 4px; }
+.banner { background: url(assets/ui/ribbon.png) center / 100% 100% no-repeat; box-shadow: none; padding: 14px 54px 22px; border-radius: 0; }
+.banner::before, .banner::after { display: none; }
+.mascot-img { position: absolute; left: 50%; top: -150px; height: 160px; width: auto; transform: translateX(-50%); pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(0,0,0,.4)); }
+.mascot-img.win { animation: hop 1s ease-in-out infinite; }
+.mascot-img.lose { top: -120px; height: 130px; left: auto; right: -6px; transform: none; }
+.modal-card:has(.mascot-img.lose) { margin-top: 90px; position: relative; overflow: visible; }
+
+/* explorer picker */
+.explorer-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+.explorer-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 18px; color: #fff;
+  background: linear-gradient(#22337a, #0e1645); border: 3px solid rgba(242,193,78,.5); }
+.explorer-opt.on { border-color: #ffd34d; box-shadow: 0 0 14px rgba(255,211,77,.6); }
+.explorer-opt img { height: 170px; width: auto; }
+.explorer-opt b { font-size: 20px; }
+
+/* vault crests, trophy badges */
+.vault-crest { width: 72px; height: 72px; display: block; margin: 0 auto 4px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.trophy span { width: 48px; height: 48px; display: grid; place-items: center; flex: none; }
+.trophy .badge { width: 48px; height: 48px; }
+
+/* Adventure map: painted sea, islands, stones */
+#screen-map { background: url(assets/ui/map-bg.jpg) center top / cover no-repeat fixed; }
+.zone { background: none !important; box-shadow: none !important; border-radius: 0 !important; display: flex; flex-direction: column-reverse; padding: 0 0 4px; }
+.zone.locked { filter: none; }
+.zone.locked .island img { filter: grayscale(.9) brightness(.75); }
+.island { position: relative; display: flex; flex-direction: column; align-items: center; margin-bottom: -6px; }
+.island img { width: min(78%, 300px); height: auto; filter: drop-shadow(0 10px 10px rgba(0,30,60,.35)); }
+.island h3 { margin: -18px 0 0; padding: 6px 30px 12px; color: #fff; font-size: 18px; text-align: center; text-transform: uppercase;
+  background: url(assets/ui/ribbon.png) center / 100% 100% no-repeat; text-shadow: 0 2px 0 #0b2a66; }
+.island h3 small { display: block; font-size: 11px; opacity: .9; margin-top: -2px; }
+.lvl { background: url(assets/ui/stone-open.png) center / contain no-repeat !important; box-shadow: none !important; border: 0 !important;
+  color: #3b3f46; font-weight: 900; text-shadow: 0 1px 0 rgba(255,255,255,.6); filter: drop-shadow(0 5px 5px rgba(0,30,60,.4)); }
+.lvl.done { background-image: url(assets/ui/stone-done.png) !important; color: #7a4a00; }
+.lvl.current { background-image: url(assets/ui/stone-current.png) !important; color: #fff; text-shadow: 0 2px 0 #1d6b1d; }
+.lvl.current::after { display: none; }
+.lvl.locked { background-image: url(assets/ui/stone-locked.png) !important; opacity: 1; }
+.lvl small { color: #f8c21a; text-shadow: 0 1px 0 #6b3d00; }
+.map-explorer { position: absolute; left: 100%; bottom: -4px; height: 78px; width: auto; margin-left: 2px; pointer-events: none; animation: none; }
+.trail polyline { stroke: rgba(255,255,255,.85); stroke-width: 5; }
+.more-opt img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.mode-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mode-card2 { min-width: 0; }
+.mode-card2 b { white-space: normal; font-size: 12px; line-height: 1.1; text-align: center; min-height: 2.2em; display: flex; align-items: center; }
+.zone { flex-direction: column; }
+.island h3 { margin-top: -30px; }
+.banner { white-space: nowrap; padding: 14px 40px 22px; font-size: 26px; }

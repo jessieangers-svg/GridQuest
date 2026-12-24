@@ -2,14 +2,17 @@
    Strategy = "stale-while-revalidate": answer from the cache instantly,
    then fetch a fresh copy in the background for next launch.
    Bump CACHE when you ship a release so old caches are deleted. */
-const CACHE = 'grid-quest-v11';
-const ASSETS = [
-  './', './index.html', './styles.css', './app.js', './modes.js', './manifest.json',
-  './icons/icon.svg', './assets/ui/logo.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
-];
+const CACHE = 'grid-quest-v12';
+importScripts('./files.js');                 // self.GQ_FILES: every page, script and picture
+const CORE = ['./', './index.html', './styles.css', './app.js', './modes.js', './files.js', './manifest.json'];
 
+// Save the core first (must work), then every picture one by one, so a single failed
+// download never stops the rest. After this the whole game plays with no signal.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    await c.addAll(CORE);
+    await Promise.allSettled(self.GQ_FILES.filter(f => !CORE.includes(f)).map(f => c.add(f)));
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

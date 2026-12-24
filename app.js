@@ -119,8 +119,9 @@ const WORLDS = THEMES.length;      // the 7 Adventure worlds; anything added aft
 THEMES.push({ id: 'blaster', name: 'Block Blaster', sub: 'Laser Base', icon: '⚡', modeOnly: true,
   bg: '#1a0f3a', bg2: '#06040f', panel: '#2a1d5c', accent: '#ff9a2a',
   board: 'rgba(8,10,24,0.88)', empty: '#141a2e', frame: '#5a6688',
-  blocks: ['#29d3ff', '#ff3f8e', '#5fe04a', '#ffd23a', '#a45cff', '#ff8a2a'],
-  colorNames: ['cyan', 'pink', 'green', 'yellow', 'purple', 'orange'],
+  blocks: ['#ff8a2a', '#29d3ff', '#ff3f8e', '#7be04a', '#ffc53a', '#a45cff'],
+  colorNames: ['orange cores', 'cyan cores', 'pink cores', 'green cores', 'gold cores', 'violet cores'],
+  hexArt: 0.93,                       // the block art is already a hexagon plate: draw it a bit smaller so the cut follows its edge
   symbols: ['circuit', 'circuit', 'circuit', 'circuit', 'circuit', 'circuit'],
   style: 'neon', particle: { shape: 'neon', gravity: 0, count: 5 },
   sound: { flavor: 'laser', root: 440, scale: [0, 3, 5, 7, 10] } });
@@ -131,7 +132,7 @@ THEMES.push({ id: 'blaster', name: 'Block Blaster', sub: 'Laser Base', icon: '�
 // ---------------------------------------------------------------------
 const defaultSave = () => ({
   v: CONFIG.saveVersion,
-  settings: { sound: true, haptics: true, difficulty: 'normal', menuTheme: 0, shuffleOrder: 'shuffled' },
+  settings: { sound: true, haptics: true, difficulty: 'normal', menuTheme: 0, shuffleOrder: 'shuffled', explorer: '' },
   stars: {},          // { levelIndex: 1..3 }
   levelBest: {},      // { levelIndex: score }
   best: { shuffle: 0, drop: 0, bubble: 0, classic: 0 },
@@ -477,7 +478,7 @@ function startClassic() {
 }
 function classicWorldCheck() {
   if (g.score < g.nextWorldAt) return;
-  g.nextWorldAt += CONFIG.classicWorldEvery;
+  g.nextWorldAt += CONFIG.classicWorldEvery; award('world_hop');
   g.themeIndex = randomWorld(g.themeIndex); const t = THEMES[g.themeIndex];
   loadArt(t); g.ambient = makeAmbient(t); applyTheme(t); resize();
   confetti(); Sfx.play('win');
@@ -551,7 +552,7 @@ function tryPlace(slot, gx, gy) {
     Sfx.play('place'); buzz(10);
   }
   g.score += points;
-  if (g.mode === 'classic') classicWorldCheck();
+  if (g.mode === 'classic') { classicWorldCheck(); if (g.score >= 10000) award('score10k'); }
   updateHud();
 
   // win is checked BEFORE the tray refills (matters for the leftover-tray rule)
@@ -591,6 +592,7 @@ function win() {
     if (stars === 3 && g.undosUsed === 0) award('no_undo');
     if ((n + 1) % CONFIG.levelsPerZone === 0) award('zone_' + Math.floor(n / CONFIG.levelsPerZone));
     if (totalStars() >= 50) award('stars50');
+    if (n === TOTAL_LEVELS - 1) award('adventure_done');
   } else if (MODES[g.mode]) {
     newBest = g.score > (save.best[g.mode] || 0);
     if (newBest) save.best[g.mode] = g.score;
@@ -1386,7 +1388,13 @@ function updateHud() {
   $('#goal-fill').style.width = Math.round(Math.max(0, Math.min(1, pct)) * 100) + '%';
 }
 
-const ZONE_PROPS = ['🌴', '⚙️', '🔮', '🚀', '👾', '🐠', '🍄'];
+const UI = 'assets/ui/';
+/** An icon value is either an emoji or 'img:<file>' for a painted picture in assets/ui. */
+function iconHtml(icon, cls = '') { return icon.startsWith('img:') ? `<img class="${cls}" src="${UI}${icon.slice(4)}" alt="">` : icon; }
+const crest = z => `img:crest-${z}.png`;
+/** The explorer the player picked: Luca, Theo or nobody. */
+function explorer(pose) { const e = save.settings.explorer; return e && e !== 'none' ? `${UI}${e}-${pose}.png` : ''; }
+function explorerImg(pose, cls) { const src = explorer(pose); return src ? `<img class="${cls}" src="${src}" alt="">` : ''; }
 /** Dashed trail behind the level stones. Same spacing as the CSS: 64px stones, 6px gaps, sideways wiggle. */
 function trailSvg(count) {
   const step = 70, h = count * step - 6;
@@ -1400,16 +1408,15 @@ function renderMap() {
   THEMES.slice(0, WORLDS).forEach((t, z) => {
     const zoneOpen = z * LPZ <= current;
     html += `<div class="zone ${zoneOpen ? '' : 'locked'}" style="--zp:${t.panel};--zb:${t.bg2};--za:${t.accent}">
-      <span class="zone-art">${t.icon}</span><span class="zone-art left">${ZONE_PROPS[z] || ''}</span>
-      <h3>Zone ${z + 1}: ${t.name}<small>${t.sub}</small></h3><div class="path">${trailSvg(LPZ)}`;
+      <div class="path">${trailSvg(LPZ)}`;
     for (let i = 0; i < LPZ; i++) {
       const n = z * LPZ + i, stars = save.stars[n] || 0, open = n <= current;
       const cls = stars ? 'done' : n === current ? 'current' : open ? '' : 'locked';
       const dx = Math.round(Math.sin(i * 1.1) * 70);
       html += `<button class="lvl ${cls}" style="--dx:${dx}px" ${open ? `data-action="level" data-level="${n}"` : 'disabled'}
-        aria-label="Level ${n + 1}${stars ? `, ${stars} stars` : ''}">${n === current ? 'PLAY' : n + 1}<small>${stars ? starText(stars) : ''}</small></button>`;
+        aria-label="Level ${n + 1}${stars ? `, ${stars} stars` : ''}">${open ? n + 1 : ''}<small>${stars ? starText(stars) : ''}</small>${n === current ? explorerImg('thumbs', 'map-explorer') : ''}</button>`;
     }
-    html += '</div></div>';
+    html += `</div><div class="island"><img src="${UI}island-${z}.png" alt=""><h3>${t.sub}<small>Zone ${z + 1}</small></h3></div></div>`;
   });
   $('#map-list').innerHTML = html;
   $('#map-stars').textContent = `${totalStars()} / ${TOTAL_LEVELS * 3}`;
@@ -1434,9 +1441,10 @@ function showResult(won, stars, newBest) {
   const hasNext = g.mode === 'classic' ? false : M ? M.hasNext(won) : g.mode === 'shuffle' || g.levelIndex + 1 < TOTAL_LEVELS;
   $('#modal-card').classList.toggle('victory', won);
   showModal(`
-    ${won ? `<div class="rays"></div><div class="mascot">${theme.icon}<span>🎉</span></div>` : ''}
+    ${won ? `<div class="rays"></div>` : ''}
+    ${explorer('cheer') ? `<img class="mascot-img ${won ? 'win' : 'lose'}" src="${explorer(won ? 'cheer' : 'cross')}" alt="">` : won ? `<div class="mascot">${theme.icon}<span>🎉</span></div>` : ''}
     <div class="banner"><span>${g.mode === 'classic' ? (newBest ? 'New High Score!' : 'Out of Moves') : M ? M.banner(won) : won ? (g.mode === 'shuffle' ? 'Board Clear!' : 'Level Clear!') : 'Out of Moves'}</span></div>
-    ${g.mode === 'adventure' ? `<div class="stars" aria-label="${stars} of 3 stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>` : ''}
+    ${g.mode === 'adventure' ? `<div class="stars" aria-label="${stars} of 3 stars">${[1, 2, 3].map(k => `<span><img src="${UI}${k <= stars ? 'star' : 'star-off'}.png" alt=""></span>`).join('')}</div>` : ''}
     <div class="result-score">Score<b>${g.score.toLocaleString()}</b>
       ${newBest ? '<span class="new-best">New Best!</span>' : `<small>Best ${best.toLocaleString()}</small>`}</div>
     <ul class="goals"><h4>${(M && g.mode === 'drop') || g.mode === 'classic' ? 'Your Run' : won ? 'Goals Met' : 'Goals'}</h4>${goals}</ul>
@@ -1490,9 +1498,9 @@ function showVault() {
     const open = z * CONFIG.levelsPerZone <= current;
     return `<button class="vault-item ${save.settings.menuTheme === z ? 'selected' : ''}" style="--zp:${t.panel};--zb:${t.bg2}"
       ${open ? `data-action="pick-theme" data-theme="${z}"` : 'disabled'}>
-      <div style="font-size:28px">${open ? t.icon : '🔒'}</div><b>${t.name}</b>
+      <img class="vault-crest" src="${UI}crest-${z}.png" alt=""><b>${t.sub}</b>
       <div class="sw">${t.blocks.map(c => `<i style="background:${c}"></i>`).join('')}</div>
-      <small>${open ? t.sub : `Reach Zone ${z + 1}`}</small></button>`;
+      <small>${open ? t.name : `🔒 Reach Zone ${z + 1}`}</small></button>`;
   }).join('');
   showModal(`<h2>Theme Vault</h2><p><small>Pick the look for your menus. Unlock more by exploring Adventure.</small></p>
     <div class="vault-grid">${items}</div>
@@ -1500,14 +1508,16 @@ function showVault() {
 }
 
 const TROPHIES = [
-  { id: 'first_line', icon: '✨', name: 'First Blast', desc: 'Clear your first line.' },
-  { id: 'triple', icon: '💥', name: 'Triple Trouble', desc: 'Clear 3 lines with one piece.' },
-  { id: 'combo4', icon: '🔥', name: 'On Fire', desc: 'Reach a x4 combo.' },
-  { id: 'no_undo', icon: '🎯', name: 'Sharp Shooter', desc: 'Win a level with no Undo.' },
-  ...THEMES.slice(0, WORLDS).map((t, z) => ({ id: 'zone_' + z, icon: t.icon, name: `${t.name} Hero`, desc: `Finish Zone ${z + 1}.` })),
-  { id: 'shuffle1', icon: '🔀', name: 'Clean Sweep', desc: 'Clear a Theme Shuffle board.' },
-  { id: 'shuffle10', icon: '🌈', name: 'Theme Hopper', desc: 'Clear 10 Theme Shuffle boards.' },
-  { id: 'stars50', icon: '⭐', name: 'Star Collector', desc: 'Earn 50 stars.' },
+  { id: 'first_line', icon: 'img:badge-sparkle.png', name: 'First Blast', desc: 'Clear your first line.' },
+  { id: 'triple', icon: 'img:badge-blast.png', name: 'Triple Trouble', desc: 'Clear 3 lines with one piece.' },
+  { id: 'combo4', icon: 'img:badge-fire.png', name: 'On Fire', desc: 'Reach a x4 combo.' },
+  { id: 'no_undo', icon: 'img:badge-target.png', name: 'Sharp Shooter', desc: 'Win a level with no Undo.' },
+  ...THEMES.slice(0, WORLDS).map((t, z) => ({ id: 'zone_' + z, icon: crest(z), name: `${t.sub} Hero`, desc: `Finish Zone ${z + 1}.` })),
+  { id: 'world_hop', icon: 'img:badge-arrows.png', name: 'World Hopper', desc: 'Reach a new world in High Score.' },
+  { id: 'colour_row', icon: 'img:badge-rainbow.png', name: 'Colour Crash', desc: 'Clear a row of one colour in Tumble Drop.' },
+  { id: 'stars50', icon: 'img:badge-star.png', name: 'Star Collector', desc: 'Earn 50 stars.' },
+  { id: 'adventure_done', icon: 'img:badge-treasure.png', name: 'Treasure Hunter', desc: 'Finish all 42 Adventure levels.' },
+  { id: 'score10k', icon: 'img:badge-crown.png', name: 'High Score Hero', desc: 'Score 10,000 in High Score.' },
 ];
 function award(id) {
   if (save.trophies[id]) return;
@@ -1518,7 +1528,7 @@ function award(id) {
 function showTrophies() {
   const got = TROPHIES.filter(t => save.trophies[t.id]).length;
   showModal(`<h2>Trophies</h2><p>${got} / ${TROPHIES.length}</p>
-    ${TROPHIES.map(t => `<div class="trophy ${save.trophies[t.id] ? '' : 'locked'}"><span>${t.icon}</span><div><b>${t.name}</b><small>${t.desc}</small></div></div>`).join('')}
+    ${TROPHIES.map(t => `<div class="trophy ${save.trophies[t.id] ? '' : 'locked'}"><span>${iconHtml(t.icon, 'badge')}</span><div><b>${t.name}</b><small>${t.desc}</small></div></div>`).join('')}
     <div class="modal-actions"><button class="btn green" data-action="close">Done</button></div>`);
 }
 
@@ -1551,6 +1561,8 @@ const actions = {
   'toggle-sound': () => { save.settings.sound = !save.settings.sound; persist(); g && (g.paused = false); pauseGame(); },
   difficulty: showDifficulty,
   more: showMore,
+  explorer: () => showExplorer(false),
+  'pick-explorer': b => { save.settings.explorer = b.dataset.who; persist(); hideModal(); if (screen === 'map') renderMap(); },
   'pick-diff': b => { save.settings.difficulty = b.dataset.diff; persist(); syncMenu(); showDifficulty(); toast(`${diff().icon} ${diff().label}: ${diff().note}`); },
   'pick-theme': b => { save.settings.menuTheme = +b.dataset.theme; persist(); applyTheme(THEMES[save.settings.menuTheme]); showVault(); },
   reset: () => showSettings(true),
@@ -1578,13 +1590,31 @@ function showDifficulty() {
         <span class="di">${D.icon}</span><span><b>${D.label}</b><small>${D.note}</small></span></button>`; }).join('')}</div>
     <div class="modal-actions"><button class="btn green" data-action="close">Done</button></div>`);
 }
+function showExplorer(first) {
+  const card = (id, name) => `<button class="explorer-opt ${save.settings.explorer === id ? 'on' : ''}" data-action="pick-explorer" data-who="${id}">
+      <img src="${UI}${id}-thumbs.png" alt=""><b>${name}</b></button>`;
+  showModal(`<h2>${first ? "Who's Playing?" : 'Your Explorer'}</h2><p><small>Your explorer cheers you on in every world.</small></p>
+    <div class="explorer-list">${card('luca', 'Luca')}${card('theo', 'Theo')}</div>
+    <div class="modal-actions"><button class="btn blue small" data-action="pick-explorer" data-who="none">No Explorer</button></div>`);
+}
+/** How much of the game is saved on this phone for playing with no signal. */
+async function offlineStatus() {
+  try {
+    if (!('caches' in window) || !self.GQ_FILES) return '';
+    const key = (await caches.keys()).find(k => k.startsWith('grid-quest-')); if (!key) return 'Saving for offline play...';
+    const have = (await (await caches.open(key)).keys()).length, need = self.GQ_FILES.length;
+    return have >= need ? '✓ Ready to play offline' : `Saving for offline play... ${Math.round(100 * have / need)}%`;
+  } catch (e) { return ''; }
+}
 function showMore() {
-  const item = (act, icon, name, note) => `<button class="more-opt" data-action="${act}"><svg viewBox="0 0 24 24"><use href="#${icon}"/></svg><span><b>${name}</b><small>${note}</small></span></button>`;
+  const item = (act, img, name, note) => `<button class="more-opt" data-action="${act}"><img src="${img}" alt=""><span><b>${name}</b><small>${note}</small></span></button>`;
   showModal(`<h2>Menu</h2><div class="more-list">
-    ${item('settings', 'i-sliders', 'Settings', 'Sound, vibration and more.')}
-    ${item('vault', 'i-palette', 'Theme Vault', 'Pick your favourite world.')}
-    ${item('trophies', 'i-trophy', 'Trophies', 'See what you have earned.')}
-    </div><div class="modal-actions"><button class="btn green" data-action="close">Close</button></div>`);
+    ${item('explorer', explorer('thumbs') || UI + 'luca-thumbs.png', 'Explorer', save.settings.explorer === 'theo' ? 'Theo' : save.settings.explorer === 'luca' ? 'Luca' : 'Pick Luca or Theo.')}
+    ${item('settings', UI + 'icon-gear.png', 'Settings', 'Sound, vibration and more.')}
+    ${item('vault', UI + 'icon-vault.png', 'Theme Vault', 'Pick your favourite world.')}
+    ${item('trophies', UI + 'icon-trophy.png', 'Trophies', 'See what you have earned.')}
+    </div><p class="offline-line" id="offline-line"></p><div class="modal-actions"><button class="btn green" data-action="close">Close</button></div>`);
+  offlineStatus().then(t => { const el = $('#offline-line'); if (el) el.textContent = t; });
 }
 function syncMenu() { const D = diff(); $('#diff-label').textContent = `${D.icon} ${D.label}`; }
 
@@ -1618,6 +1648,7 @@ document.title = `${CONFIG.title.join(' ')} ${CONFIG.subtitle}`;
 buildLogo();
 syncMenu();
 showScreen('menu');
+if (!save.settings.explorer && !location.search.includes('preview')) setTimeout(() => showExplorer(true), 400);
 requestAnimationFrame(frame);
 
 // Preview link for checking a theme: index.html?preview=woodland  (add &win=1 for the victory popup)

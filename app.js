@@ -30,7 +30,7 @@ const CONFIG = {
   fingerLiftCells: 1.3,             // gap between fingertip and the dragged piece, in cells
   comboWindow: 3,                   // placements without a clear before the combo resets
   shuffleFinishLine: 6,
-  classicWorldEvery: 1000,          // Score Shuffle mode: points between world changes             // tiles left when Theme Shuffle starts biasing the tray
+  classicWorldEvery: 1000,          // World Shuffle mode: points between world changes             // tiles left when Theme Shuffle starts biasing the tray
   saveKey: 'grid-quest.save',
   oldSaveKeys: ['critter-grid.save', 'tile-tumble.save'], // earlier names: progress carries over
   saveVersion: 1,
@@ -470,7 +470,7 @@ function startShuffle() {
   newGame('shuffle', { shuffleIndex: k, themeIndex: shuffleThemeFor(k), seed, prefill: makePrefill(new Rng(seed ^ 0xabcdef), density) });
 }
 
-/** Score Shuffle mode: endless 8 x 8 in a random world; every 1,000 points, a different random world. */
+/** World Shuffle mode: endless 8 x 8 in a random world; every 1,000 points, a different random world. */
 function randomWorld(not) { let k; do { k = Math.floor(Math.random() * WORLDS); } while (k === not && WORLDS > 1); return k; }
 function startClassic() {
   newGame('classic', { themeIndex: randomWorld(-1), seed: (Date.now() & 0xffffff) | 1 });
@@ -1373,7 +1373,7 @@ function updateHud() {
     $('#hud-stars').innerHTML = [1, 2, 3].map(k => `<span class="${lit && k <= stars ? '' : k <= stars ? 'dim' : 'off'}">⭐</span>`).join('');
   } else if (g.mode === 'classic') {
     const t = THEMES[g.themeIndex], best = save.best.classic || 0, toNext = g.nextWorldAt - g.score;
-    $('#hud-level').textContent = `Score Shuffle · ${t.sub}`;
+    $('#hud-level').textContent = `World Shuffle · ${t.sub}`;
     chips = `<div class="goal-chip"><span class="gi">🏆</span><span>${Math.max(best, g.score).toLocaleString()}</span></div>
              <div class="goal-chip"><span class="gi">🎲</span><span>${toNext.toLocaleString()} to go</span></div>`;
     pct = 1 - toNext / CONFIG.classicWorldEvery;
@@ -1515,11 +1515,11 @@ const TROPHIES = [
   { id: 'combo4', icon: 'img:badge-fire.png', name: 'On Fire', desc: 'Reach a x4 combo.' },
   { id: 'no_undo', icon: 'img:badge-target.png', name: 'Sharp Shooter', desc: 'Win a level with no Undo.' },
   ...THEMES.slice(0, WORLDS).map((t, z) => ({ id: 'zone_' + z, icon: crest(z), name: `${t.sub} Hero`, desc: `Finish Zone ${z + 1}.` })),
-  { id: 'world_hop', icon: 'img:badge-arrows.png', name: 'World Hopper', desc: 'Reach a new world in Score Shuffle.' },
+  { id: 'world_hop', icon: 'img:badge-arrows.png', name: 'World Hopper', desc: 'Reach a new world in World Shuffle.' },
   { id: 'colour_row', icon: 'img:badge-rainbow.png', name: 'Colour Crash', desc: 'Clear a row of one colour in Tumble Drop.' },
   { id: 'stars50', icon: 'img:badge-star.png', name: 'Star Collector', desc: 'Earn 50 stars.' },
   { id: 'adventure_done', icon: 'img:badge-treasure.png', name: 'Treasure Hunter', desc: 'Finish all 42 Adventure levels.' },
-  { id: 'score10k', icon: 'img:badge-crown.png', name: 'High Score Hero', desc: 'Score 10,000 in Score Shuffle.' },
+  { id: 'score10k', icon: 'img:badge-crown.png', name: 'High Score Hero', desc: 'Score 10,000 in World Shuffle.' },
 ];
 function award(id) {
   if (save.trophies[id]) return;

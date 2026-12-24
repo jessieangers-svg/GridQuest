@@ -429,7 +429,7 @@ button:disabled { cursor: default; }
 .explorer-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 18px; color: #fff;
   background: linear-gradient(#22337a, #0e1645); border: 3px solid rgba(242,193,78,.5); }
 .explorer-opt.on { border-color: #ffd34d; box-shadow: 0 0 14px rgba(255,211,77,.6); }
-.explorer-opt img { height: 170px; width: auto; }
+.explorer-opt img { height: min(130px, 17vh); width: auto; }
 .explorer-opt b { font-size: 20px; }
 
 /* vault crests, trophy badges */

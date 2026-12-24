@@ -1394,7 +1394,7 @@ const UI = 'assets/ui/';
 /** An icon value is either an emoji or 'img:<file>' for a painted picture in assets/ui. */
 function iconHtml(icon, cls = '') { return icon.startsWith('img:') ? `<img class="${cls}" src="${UI}${icon.slice(4)}" alt="">` : icon; }
 const crest = z => `img:crest-${z}.png`;
-/** The explorer the player picked: Luca, Theo or nobody. */
+/** The explorer the player picked (see EXPLORERS) or nobody. */
 function explorer(pose) { const e = save.settings.explorer; return e && e !== 'none' ? `${UI}${e}-${pose}.png` : ''; }
 function explorerImg(pose, cls) { const src = explorer(pose); return src ? `<img class="${cls}" src="${src}" alt="">` : ''; }
 /** Dashed trail behind the level stones. Same spacing as the CSS: 64px stones, 6px gaps, sideways wiggle. */
@@ -1592,11 +1592,12 @@ function showDifficulty() {
         <span class="di">${D.icon}</span><span><b>${D.label}</b><small>${D.note}</small></span></button>`; }).join('')}</div>
     <div class="modal-actions"><button class="btn green" data-action="close">Done</button></div>`);
 }
+const EXPLORERS = [['luca', 'Luca'], ['theo', 'Theo'], ['jess', 'Jess'], ['marc', 'Marc']];
 function showExplorer(first) {
   const card = (id, name) => `<button class="explorer-opt ${save.settings.explorer === id ? 'on' : ''}" data-action="pick-explorer" data-who="${id}">
       <img src="${UI}${id}-thumbs.png" alt=""><b>${name}</b></button>`;
   showModal(`<h2>${first ? "Who's Playing?" : 'Your Explorer'}</h2><p><small>Your explorer cheers you on in every world.</small></p>
-    <div class="explorer-list">${card('luca', 'Luca')}${card('theo', 'Theo')}</div>
+    <div class="explorer-list">${EXPLORERS.map(([id, name]) => card(id, name)).join('')}</div>
     <div class="modal-actions"><button class="btn blue small" data-action="pick-explorer" data-who="none">No Explorer</button></div>`);
 }
 /** How much of the game is saved on this phone for playing with no signal. */
@@ -1611,7 +1612,7 @@ async function offlineStatus() {
 function showMore() {
   const item = (act, img, name, note) => `<button class="more-opt" data-action="${act}"><img src="${img}" alt=""><span><b>${name}</b><small>${note}</small></span></button>`;
   showModal(`<h2>Menu</h2><div class="more-list">
-    ${item('explorer', explorer('thumbs') || UI + 'luca-thumbs.png', 'Explorer', save.settings.explorer === 'theo' ? 'Theo' : save.settings.explorer === 'luca' ? 'Luca' : 'Pick Luca or Theo.')}
+    ${item('explorer', explorer('thumbs') || UI + 'luca-thumbs.png', 'Explorer', (EXPLORERS.find(e => e[0] === save.settings.explorer) || [0, 'Pick who is playing.'])[1])}
     ${item('settings', UI + 'icon-gear.png', 'Settings', 'Sound, vibration and more.')}
     ${item('vault', UI + 'icon-vault.png', 'Theme Vault', 'Pick your favourite world.')}
     ${item('trophies', UI + 'icon-trophy.png', 'Trophies', 'See what you have earned.')}

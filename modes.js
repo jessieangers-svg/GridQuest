@@ -527,16 +527,25 @@ const BUBBLE = (() => {
 MODES.bubble = BUBBLE;
 
 /** A round bubble cut from the theme's block, with a glassy shine on top. */
+/** A pointy-top hexagon: in the offset-row honeycomb (2r across, 1.73r per row) these fit edge to edge. */
+function hexPath(cx, cy, R) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3 - Math.PI / 2 + Math.PI / 6; ctx.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); }
+  ctx.closePath();
+}
 function drawBubble(cx, cy, r, colorIndex, theme, alpha = 1) {
+  const R = r * 1.1547 * 0.94;                     // a small gap between neighbours
   ctx.save(); ctx.globalAlpha = alpha;
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2); ctx.clip();
-  drawBlock(cx - r * 1.22, cy - r * 1.22, r * 2.44, colorIndex, theme, alpha);
+  hexPath(cx, cy, R); ctx.clip();
+  drawBlock(cx - r * 1.3, cy - r * 1.3, r * 2.6, colorIndex, theme, alpha);
+  const shine = ctx.createLinearGradient(cx, cy - R, cx, cy + R);
+  shine.addColorStop(0, 'rgba(255,255,255,0.30)'); shine.addColorStop(0.4, 'rgba(255,255,255,0.04)'); shine.addColorStop(1, 'rgba(0,0,0,0.30)');
+  ctx.fillStyle = shine; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
   ctx.restore();
   ctx.save(); ctx.globalAlpha = alpha;
-  const shine = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r);
-  shine.addColorStop(0, 'rgba(255,255,255,0.45)'); shine.addColorStop(0.45, 'rgba(255,255,255,0.05)'); shine.addColorStop(1, 'rgba(0,0,0,0.25)');
-  ctx.fillStyle = shine; ctx.beginPath(); ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = Math.max(1.5, r * 0.09); ctx.strokeStyle = shade(theme.blocks[colorIndex], 0.45); ctx.stroke();
+  hexPath(cx, cy, R); ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1.5, r * 0.1); ctx.strokeStyle = shade(theme.blocks[colorIndex], 0.4); ctx.stroke();
+  ctx.lineWidth = Math.max(1, r * 0.05); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; hexPath(cx, cy, R * 0.9); ctx.stroke();
   ctx.restore();
 }
 

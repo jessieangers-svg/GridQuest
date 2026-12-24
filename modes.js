@@ -396,7 +396,9 @@ const BUBBLE = (() => {
   return {
     name: 'Block Blaster',
     start(stage = save.bubble.stage) {
-      const k = stage % (WORLDS + 1), themeIndex = k === 0 ? THEMES.findIndex(t => t.id === 'blaster') : k - 1;
+      // Every start (new stage or a replay) takes the next theme from the bag: Laser Base + the 7 worlds,
+      // all seen before any repeats. Difficulty still comes from the stage number.
+      const themeIndex = nextFromBag('blaster', [THEMES.findIndex(t => t.id === 'blaster'), ...ALL_WORLDS]);
       newGame('bubble', { themeIndex, seed: 31337 + stage * 7919, stage });
     },
     init(opts) {

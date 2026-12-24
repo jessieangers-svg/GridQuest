@@ -138,6 +138,7 @@ const defaultSave = () => ({
   best: { shuffle: 0, drop: 0, bubble: 0, classic: 0 },
   bubble: { stage: 0 },
   shuffle: { cleared: 0 },
+  bags: {},          // { name: { left: [theme indexes still to visit], last } } - World Shuffle + Block Blaster theme order
   trophies: {},       // { trophyId: timestamp }
   stats: { lines: 0 },
 });
@@ -470,16 +471,31 @@ function startShuffle() {
   newGame('shuffle', { shuffleIndex: k, themeIndex: shuffleThemeFor(k), seed, prefill: makePrefill(new Rng(seed ^ 0xabcdef), density) });
 }
 
-/** World Shuffle mode: endless 8 x 8 in a random world; every 1,000 points, a different random world. */
-function randomWorld(not) { let k; do { k = Math.floor(Math.random() * WORLDS); } while (k === not && WORLDS > 1); return k; }
+/** Theme order for World Shuffle and Block Blaster: like drawing from a bag, every theme in the pool
+    comes up once (in random order) before any repeats, and the same theme never comes twice in a row,
+    even across games. The bag is kept in the save. */
+function nextFromBag(name, pool) {
+  const b = save.bags[name] || (save.bags[name] = { left: [], last: -1 });
+  b.left = (b.left || []).filter(i => pool.includes(i));
+  if (!b.left.length) {
+    b.left = pool.slice();
+    for (let i = b.left.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b.left[i], b.left[j]] = [b.left[j], b.left[i]]; }
+    const n = b.left.length;                         // the next pick is the end of the list: keep it off the last theme
+    if (n > 1 && b.left[n - 1] === b.last) [b.left[0], b.left[n - 1]] = [b.left[n - 1], b.left[0]];
+  }
+  const k = b.left.pop(); b.last = k; persist(); return k;
+}
+const ALL_WORLDS = [...Array(WORLDS).keys()];
+/** World Shuffle mode: endless 8 x 8; every 1,000 points, the next world from the bag. */
+function randomWorld() { return nextFromBag('world', ALL_WORLDS); }
 function startClassic() {
-  newGame('classic', { themeIndex: randomWorld(-1), seed: (Date.now() & 0xffffff) | 1 });
+  newGame('classic', { themeIndex: randomWorld(), seed: (Date.now() & 0xffffff) | 1 });
   g.nextWorldAt = CONFIG.classicWorldEvery; g.startTheme = g.themeIndex;
 }
 function classicWorldCheck() {
   if (g.score < g.nextWorldAt) return;
   g.nextWorldAt += CONFIG.classicWorldEvery; award('world_hop');
-  g.themeIndex = randomWorld(g.themeIndex); const t = THEMES[g.themeIndex];
+  g.themeIndex = randomWorld(); const t = THEMES[g.themeIndex];
   loadArt(t); g.ambient = makeAmbient(t); applyTheme(t); resize();
   confetti(); Sfx.play('win');
   playFx(5, L.W / 2, L.by + L.bs / 2, L.bs, L.bs, { dur: 1 });

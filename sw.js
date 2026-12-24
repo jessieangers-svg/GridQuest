@@ -2,7 +2,7 @@
    Strategy = "stale-while-revalidate": answer from the cache instantly,
    then fetch a fresh copy in the background for next launch.
    Bump CACHE when you ship a release so old caches are deleted. */
-const CACHE = 'grid-quest-v17';
+const CACHE = 'grid-quest-v18';
 importScripts('./files.js');                 // self.GQ_FILES: every page, script and picture
 const CORE = ['./', './index.html', './styles.css', './app.js', './modes.js', './files.js', './manifest.json'];
 

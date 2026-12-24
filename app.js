@@ -1305,11 +1305,13 @@ function applyTheme(t) {
 }
 const MENU_LOOK = { bg: '#141a4a', bg2: '#05061a', panel: '#22306e', accent: '#3ff2ff' };
 
+let updateWaiting = false;
 function showScreen(name) {
   screen = name;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
   if (name !== 'game') { g = null; applyTheme(save.settings.menuTheme ? THEMES[save.settings.menuTheme] : MENU_LOOK); }
   if (name === 'map') renderMap();
+  if (name === 'menu' && updateWaiting) location.reload();
 }
 
 function buildLogo() {
@@ -1641,7 +1643,18 @@ window.addEventListener('popstate', () => {
 });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW failed', err)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+    // Look for a new version each time the app comes back to the front.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(err => console.warn('SW failed', err)));
+  // A new version finished saving: switch to it now if on the menu, otherwise the next time
+  // the player is back on the menu (never in the middle of a game).
+  const hadOld = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadOld) return;
+    updateWaiting = true;
+    if (screen === 'menu' && $('#modal').classList.contains('hidden')) location.reload();
+  });
 }
 
 document.title = `${CONFIG.title.join(' ')} ${CONFIG.subtitle}`;
